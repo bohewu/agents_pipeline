@@ -39,7 +39,7 @@ from codex_skill_catalog import (  # noqa: E402 - support-tree sibling import.
 PUBLIC_ACTIONS = ("set", "install", "status", "clear", "list", "resolve-recovery")
 INTERACTIVE_ACTIONS = ("set", "status", "clear", "list")
 INTERNAL_ACTION = "record"
-RUNTIMES = ("codex", "claude", "copilot")
+RUNTIMES = ("codex", "claude", "copilot", "opencode")
 SCOPES = ("workspace", "global")
 COMMON_MANIFEST_FILENAME = ".agents-pipeline-runtime-profile.json"
 CODEX_MANIFEST_FILENAME = ".agents-pipeline-codex-manifest.json"
@@ -53,6 +53,7 @@ RUNTIME_NAMES = {
     "codex": "Codex",
     "claude": "Claude Code",
     "copilot": "GitHub Copilot",
+    "opencode": "OpenCode V2",
 }
 RUNTIME_LABELS = {**RUNTIME_NAMES, "codex": "Codex (recommended)"}
 
@@ -439,6 +440,7 @@ def resolve_target(
             "codex": Path(".codex"),
             "claude": Path(".claude/agents"),
             "copilot": Path(".github/agents"),
+            "opencode": Path(".opencode"),
         }
         target = _absolute_lexical(workspace / suffixes[runtime])
         return _validate_derived_target(workspace, target, "Workspace target")
@@ -500,7 +502,11 @@ def resolve_request(
         else [("global", "global (recommended)")]
     )
 
-    if action == INTERNAL_ACTION:
+    if runtime == "opencode":
+        if action == INTERNAL_ACTION or args.scope == "global" or args.target:
+            raise ProfileError("OpenCode V2 profiles are workspace-only; use --workspace to select the project.")
+        scope = "workspace"
+    elif action == INTERNAL_ACTION:
         if args.target is None:
             raise ProfileError("record requires --target.")
         scope = args.scope or "workspace"
@@ -616,7 +622,7 @@ def resolve_request(
             )
     elif args.agent or args.model_tier:
         raise ProfileError("--agent and --model-tier are only valid with resolve-recovery.")
-    if scope == "workspace" and runtime != "codex" and action in ("set", "clear"):
+    if scope == "workspace" and runtime in ("claude", "copilot") and action in ("set", "clear"):
         raise ProfileError(
             f"Workspace profile-only setup is not supported for {RUNTIME_NAMES[runtime]}. "
             "Use global scope, or call the direct installer explicitly to materialize project agents."
@@ -654,6 +660,7 @@ def resolve_request(
             if uniform_model:
                 raise ProfileError("--uniform-model is only valid with the uniform profile.")
             model_sets = list_model_sets(runtime, model_set_dir)
+            known_model_sets = {str(value["name"]) for value in model_sets}
             if runtime == "codex" and model_set in ("openai-legacy", "openai-luna-sol-astra"):
                 raise ProfileError(
                     f"Model set '{model_set}' is retired. Use --model-set openai, "
@@ -661,9 +668,12 @@ def resolve_request(
                 )
             if (
                 model_set is None
-                and runtime == "codex"
                 and args.model_set_dir is None
-                and [value["name"] for value in model_sets] == ["openai"]
+                and (
+                    (runtime == "codex" and known_model_sets == {"openai"})
+                    or (runtime == "opencode" and "openai" in known_model_sets
+                        and (not interactive or len(known_model_sets) == 1))
+                )
             ):
                 model_set = "openai"
             model_set = require_or_choose(
@@ -678,7 +688,6 @@ def resolve_request(
                 stdin=stdin,
                 stdout=stdout,
             )
-            known_model_sets = {str(value["name"]) for value in model_sets}
             if model_set not in known_model_sets:
                 raise ProfileError(
                     f"Unknown model set '{model_set}' for {runtime}. Available: {', '.join(sorted(known_model_sets))}."
@@ -1421,6 +1430,28 @@ def execute(
 ) -> int:
     if request.action == "list":
         print_listing(request, as_json=args.json)
+        return 0
+    if request.runtime == "opencode":
+        from opencode_workspace_profile import run_profile
+
+        try:
+            result = run_profile(request, dry_run=args.dry_run)
+        except ValueError as exc:
+            raise ProfileError(str(exc)) from exc
+        if args.json:
+            print(json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False))
+        else:
+            print(f"OpenCode V2 workspace: {request.workspace}")
+            print(f"Profile: {result['profile'] or 'inherit'} ({result['health']})")
+            if result["target"]:
+                print(f"Config: {result['target']}")
+            if result.get("inherited_from"):
+                print(f"Inherited from: {result['inherited_from']}")
+            if result.get("dry_run"):
+                print("Dry run: no files changed.")
+            for agent in result.get("conflicting_roles", []):
+                print(f"- {agent}: expected {result['models'][agent]}, "
+                      f"loaded {result['effective_models'][agent]}")
         return 0
     if request.runtime == "codex" and request.scope == "workspace":
         completed = runner(build_project_profile_command(request, args))

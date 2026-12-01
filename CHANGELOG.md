@@ -6,6 +6,15 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-01
+
+### Added
+
+- Added experimental OpenCode V2 support for global leaf subagents and per-workspace model routing. `agent-profile --runtime opencode` can list, set, inspect, and clear named or uniform profiles using native OpenCode configuration. Custom model sets can select any available provider with an optional `#variant`.
+- Added the opt-in `openai-fixed` model set: Luna `#high`, Sol `#medium`, and Astra `#high`. Selected Sol roles use `#high` in `balanced` and `premium`; `frugal` uses the tier defaults.
+
+OpenCode V2 support covers leaf-role routing. Codex workflow entry points, adaptive effort, trace verification, and capability recovery remain Codex features.
+
 ## [0.47.1] - 2026-11-24
 
 ### Fixed

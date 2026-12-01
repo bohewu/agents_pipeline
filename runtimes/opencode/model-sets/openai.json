@@ -1,0 +1,10 @@
+{
+  "name": "openai",
+  "runtime": "opencode",
+  "description": "GPT-6 Luna, GPT-6.2 Sol, and GPT-6.2 Astra via OpenCode's OpenAI provider.",
+  "tiers": {
+    "mini": "openai/gpt-6-luna",
+    "standard": "openai/gpt-6.2-sol",
+    "strong": "openai/gpt-6.2-astra"
+  }
+}

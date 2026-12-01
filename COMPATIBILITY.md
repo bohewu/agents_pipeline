@@ -9,10 +9,11 @@ This repository is Codex-first and uses one runtime-neutral source tree.
 | Codex | Tier 1 / first-class | Primary installer, generated role configuration, neutral support-tree installation, workflow behavior, and CI validation |
 | Claude Code | Tier 2 / best-effort | Generated agent Markdown, installer/export validation, and bounded runner guidance |
 | GitHub Copilot | Tier 2 / best-effort | Generated custom-agent files plus installer/export validation |
+| OpenCode V2 | Experimental | Generated leaf subagents and workspace model overlays, checked on OpenCode 2.4.3 |
 
 Tier 2 means format and basic workflow adaptation, not feature parity. A successful export does not guarantee identical delegation depth, tools, permissions, sandbox behavior, runtime-native commands, model availability, or status/checkpoint integration.
 
-OpenCode is frozen outside the current support matrix. Users who still require it must pin the last OpenCode-first release, [`v0.26.1`](https://github.com/bohewu/agents_pipeline/releases/tag/v0.26.1).
+The OpenCode V1 workflow distribution is frozen at [`v0.26.1`](https://github.com/bohewu/agents_pipeline/releases/tag/v0.26.1). See the [V2 workspace profile contract](docs/developer-install.md#opencode-v2-workspace-profiles).
 
 ## Runtime-neutral source contract
 
@@ -67,6 +68,7 @@ The supported profile behavior is:
 | Codex | Profile-specific `.codex/agents/*.toml`, managed `.codex/config.toml`, and `.agents-pipeline-project-profile.json`; no local support tree | Model-free `~/.codex/agents/` plus `~/.codex/agents-pipeline/`; roles inherit the parent session |
 | Claude Code | Not supported by the profile manager | `~/.claude/agents/`, `~/.claude/CLAUDE.md`, and `~/.claude/agents-pipeline/` |
 | GitHub Copilot | Not supported by the profile manager | `~/.copilot/agents/` and `~/.copilot/agents-pipeline/` |
+| OpenCode V2 | Managed native JSONC model overlay | Model-free Markdown in `~/.config/opencode/agents/agents-pipeline/` |
 
 Codex project `set` renders the selected roles directly into the project's `.codex/agents/` from the globally installed exporter, neutral sources, profile, and Codex model catalog, then writes a managed per-role `config_file` block that references those local files. It does not read/copy active global roles or create project-local `agents-pipeline/`, skills, scripts, protocols, tools, or another support tree. Project `clear` removes only installer-owned local roles, that managed block, and the manifest, preserving unrelated project configuration and all global assets. Workspace operations never mutate the model-free global roles. A project with no profile uses those global definitions and inherits the parent session's model selection without setup.
 
@@ -78,7 +80,7 @@ For a new disposable detached worktree used by a Web session agent Job, `health 
 
 Manifest-backed `$run-*` skills adopt the globally installed workflow definition and never manually load raw repository roles; `$run-adaptive` selects among the three installed engineering definitions in place, then maps its route-independent preset/policy to that workflow. Every preset remains Simple-eligible through a bounded Adaptive wrapper, while Flow and Pipeline use native controls. Before dispatch, their workspace-profile preflight fails closed when status cannot be verified or file `health` is not `ok`; Adaptive prompt-only generation warns without dispatching. A healthy but ineligible profile warns and safely uses global routing. After that gate, effective Codex configuration can apply an eligible workspace profile to dispatched role names, preserving project-specific resource routing without a project-local skill copy. Managed `use <mode>` forms remain compatibility aliases for manifest-backed modes and follow the same preflight.
 
-Global Codex status uses `~/.codex/.agents-pipeline-codex-manifest.json`; global `clear` is available to regenerate model-free roles and remove legacy global profile state. Neither command selects a Codex model profile. Claude Code and Copilot use the runtime-tagged common manifest in their global agent target and retain global profile selection. Status rejects unsafe managed paths and reports missing generated output. Neither profile setup nor status reads OpenCode settings. `install` remains only a deprecated compatibility alias for `set` where `set` is supported.
+Global Codex status uses `~/.codex/.agents-pipeline-codex-manifest.json`; global `clear` is available to regenerate model-free roles and remove legacy global profile state. Neither command selects a Codex model profile. Claude Code and Copilot use the runtime-tagged common manifest in their global agent target and retain global profile selection. Status rejects unsafe managed paths and reports missing generated output. `install` remains only a deprecated compatibility alias for `set` where `set` is supported.
 
 Codex exporters omit machine-wide limits. The full/global installer ensures `agents.max_concurrent_threads_per_session = 8` and `agents.max_depth = 1`, preserves explicit new values, and migrates numeric legacy `agents.max_threads` values. Codex 0.145.0 uses the new concurrency key but ignores `agents.max_depth` on V2. Workspace configs inherit the global values. Formal skills keep primary workflow control in the current/main agent, and exported subagent roles are leaf workers so they cannot create nested dispatches.
 

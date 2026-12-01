@@ -122,6 +122,30 @@ class AgentModelProfilesTest(unittest.TestCase):
             self.assertEqual(balanced.models[role], "strong")
             self.assertEqual(premium.models[role], "strong")
 
+    def test_opencode_fixed_catalog_raises_selected_sol_roles_by_profile(self) -> None:
+        profiles_dir = REPO_ROOT / "tools" / "agent-profiles"
+        catalog_dir = REPO_ROOT / "runtimes" / "opencode" / "model-sets"
+        fixed = RESOLVER.load_model_set("openai-fixed", catalog_dir, "opencode")
+        standard = RESOLVER.load_model_set("openai", catalog_dir, "opencode")
+        raised = {"committee-qa", "executor", "ux-task-flow"}
+
+        for name, expected in (
+            ("frugal", set()),
+            ("balanced", raised | {"analysis-complexity"}),
+            ("premium", raised),
+        ):
+            with self.subTest(profile=name):
+                profile = RESOLVER.load_profile(name, profiles_dir, "opencode")
+                settings = RESOLVER.resolve_agent_model_settings(list(profile.models), profile, fixed)
+                self.assertEqual(
+                    {role for role, model in settings.items() if model == "openai/gpt-6.2-sol#high"},
+                    expected,
+                )
+                if name == "premium":
+                    self.assertEqual(settings["analysis-complexity"], "openai/gpt-6.2-astra#high")
+                plain = RESOLVER.resolve_agent_model_settings(list(profile.models), profile, standard)
+                self.assertEqual(plain["executor"], "openai/gpt-6.2-sol")
+
     def test_active_openai_binds_existing_profile_tiers_to_gpt6(self) -> None:
         profiles_dir = REPO_ROOT / "tools" / "agent-profiles"
         model_set = RESOLVER.load_model_set(

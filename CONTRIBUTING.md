@@ -6,7 +6,7 @@ This repository is Codex-first and runtime-neutral at its source boundary.
 
 - Codex is Tier 1 and receives the primary installer, documentation, workflow development, and CI coverage.
 - Claude Code and GitHub Copilot are Tier 2 best-effort format adapters.
-- OpenCode support ended at `v0.26.1`. Do not add current-tree OpenCode commands, plugins, tools, installers, or release targets.
+- OpenCode V2 supports experimental leaf-agent exports and workspace model profiles. The V1 distribution remains frozen at `v0.26.1`.
 
 ## Source of truth
 
@@ -75,7 +75,7 @@ python3 tools/validate-schema.py \
 - Keep risk/verification/review/retry semantics separate from semantic reasoning class. Per-spawn effort must come from the shared versioned resolver; do not map workflow rigor directly to effort or add a second projection table in workflow prose.
 - Preserve canonical checkpoint/status schemas and cleanup evidence requirements.
 - Tier 2 adapters may degrade unsupported capabilities clearly; do not add runtime-specific protocol forks just to claim parity.
-- Keep OpenCode history in `CHANGELOG.md` and the frozen README block; do not restore it as an active build target.
+- Keep the legacy OpenCode V1 history in `CHANGELOG.md` and the frozen README block.
 
 ## Release changes
 
@@ -85,4 +85,4 @@ Update `VERSION`, `CHANGELOG.md`, and current release examples together. Then ru
 python3 scripts/sync-readme-version.py --check
 ```
 
-The release workflow publishes `agents-pipeline-bundle-v<version>` archives containing neutral source, all three retained adapters, and the status writer. It must not include an `opencode/` runtime tree.
+The release workflow publishes `agents-pipeline-bundle-v<version>` archives containing neutral source, runtime adapters (including the experimental OpenCode V2 installer and catalogs), and the status writer. The legacy top-level `opencode/` tree stays outside the bundle.

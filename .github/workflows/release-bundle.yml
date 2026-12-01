@@ -173,6 +173,9 @@ jobs:
           test -f "${BUNDLE_DIR}/docs/chatgpt-webcodex-custom-instructions.md"
           test -f "${BUNDLE_DIR}/runtimes/claude/model-sets/default.json"
           test -f "${BUNDLE_DIR}/runtimes/copilot/model-sets/default.json"
+          test -f "${BUNDLE_DIR}/scripts/opencode_workspace_profile.py"
+          test -f "${BUNDLE_DIR}/runtimes/opencode/model-sets/openai.json"
+          test -f "${BUNDLE_DIR}/runtimes/opencode/model-sets/openai-fixed.json"
           test -f "${BUNDLE_DIR}/modes.json"
           test ! -e "${BUNDLE_DIR}/opencode"
           test ! -L "${BUNDLE_DIR}/opencode"
@@ -199,6 +202,8 @@ jobs:
           node "${BUNDLE_DIR}/tools/reasoning-policy.js" --help >/dev/null
           node "${BUNDLE_DIR}/tools/codex-child-trace.js" --help >/dev/null
           python3 "${BUNDLE_DIR}/tools/agent-profile.py" list --runtime codex --json >/dev/null
+          python3 "${BUNDLE_DIR}/scripts/install-opencode-agents.py" --help >/dev/null
+          python3 "${BUNDLE_DIR}/tools/agent-profile.py" list --runtime opencode --json >/dev/null
           test -f "dist/agents-pipeline-bundle-${{ steps.vars.outputs.tag }}.tar.gz"
           test -f "dist/agents-pipeline-bundle-${{ steps.vars.outputs.tag }}.zip"
           test -f "dist/agents-pipeline-bundle-${{ steps.vars.outputs.tag }}.SHA256SUMS.txt"

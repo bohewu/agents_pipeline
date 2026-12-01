@@ -18,13 +18,15 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 REQUIRED_TIERS = frozenset({"mini", "standard", "strong"})
 TIER_ORDER = {"mini": 0, "standard": 1, "strong": 2}
 RECOVERY_CEILING_AGENTS = frozenset({"executor", "generalist"})
-SUPPORTED_RUNTIMES = frozenset({"codex", "copilot", "claude"})
+SUPPORTED_RUNTIMES = frozenset({"codex", "copilot", "claude", "opencode"})
 SHARED_PROFILE_RUNTIME = "neutral"
 CLAUDE_MODEL_ALIASES = frozenset({"inherit", "sonnet", "opus", "haiku"})
 
 AGENT_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 TIER_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 MODEL_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+OPENCODE_VARIANT_PATTERN = r"[^/\s#]+"
+OPENCODE_MODEL_RE = re.compile(rf"[^/\s#]+/[^\s#]+(?:#{OPENCODE_VARIANT_PATTERN})?")
 CODEX_MODEL_KEYS = frozenset({"model", "model_provider"})
 VERSIONED_CODEX_MODEL_SET_KEYS = frozenset(
     {"version", "mapping_digest", "reasoning_projection", "role_overrides"}
@@ -60,6 +62,7 @@ class RuntimeModelSet:
     mapping_digest: Optional[str] = None
     reasoning_projection: Optional[Dict[str, str]] = None
     role_overrides: Dict[str, Dict[str, str]] = field(default_factory=dict)
+    role_variants: Dict[str, Dict[str, Dict[str, str]]] = field(default_factory=dict)
 
 
 def _json_path(name: str, directory: Union[str, Path]) -> Path:
@@ -208,7 +211,42 @@ def _validate_model_setting(
         return _validate_copilot_model_setting(path, tier, value)
     if runtime == "claude":
         return _validate_claude_alias(path, tier, value)
+    if runtime == "opencode":
+        return validate_opencode_model(value, f"{path.as_posix()}: tier '{tier}'")
     raise ValueError(f"Unsupported runtime: {runtime}")
+
+
+def validate_opencode_model(value: Any, context: str) -> str:
+    model = _single_line_string(value, context)
+    if OPENCODE_MODEL_RE.fullmatch(model) is None:
+        raise ValueError(f"{context} must look like provider/model or provider/model#variant")
+    return model
+
+
+def _validate_opencode_role_variants(
+    path: Path, value: Any, tiers: Mapping[str, RuntimeModelSetting]
+) -> Dict[str, Dict[str, Dict[str, str]]]:
+    context = f"{path.as_posix()}: role_variants"
+    if not isinstance(value, dict):
+        raise ValueError(f"{context} must map profiles to tiers")
+    variants: Dict[str, Dict[str, Dict[str, str]]] = {}
+    for profile, profile_tiers in value.items():
+        _single_line_string(profile, f"{context} profile name")
+        if not isinstance(profile_tiers, dict):
+            raise ValueError(f"{context}.{profile} must map tiers to roles")
+        variants[profile] = {}
+        for tier, roles in profile_tiers.items():
+            if tier not in tiers or not isinstance(roles, dict):
+                raise ValueError(f"{context}.{profile}.{tier} must map roles for a known tier")
+            variants[profile][tier] = {}
+            for role, raw_variant in roles.items():
+                _validate_agent_name(role, f"{context} role name")
+                label = f"{context}.{profile}.{tier}.{role}"
+                variant = _single_line_string(raw_variant, label)
+                if re.fullmatch(OPENCODE_VARIANT_PATTERN, variant) is None:
+                    raise ValueError(f"{label} must be a variant name without the '#' prefix")
+                variants[profile][tier][role] = variant
+    return variants
 
 
 def _validate_uniform_model(runtime: str, value: Any) -> RuntimeModelSetting:
@@ -218,6 +256,8 @@ def _validate_uniform_model(runtime: str, value: Any) -> RuntimeModelSetting:
         return _single_line_string(value, "uniform Copilot model")
     if runtime == "claude":
         return _validate_claude_alias(Path("<uniform>"), "uniform", value)
+    if runtime == "opencode":
+        return validate_opencode_model(value, "uniform OpenCode model")
     raise ValueError(f"Unsupported runtime: {runtime}")
 
 
@@ -491,6 +531,12 @@ def load_model_set(
         tier = _validate_tier_name(raw_tier, f"{path.as_posix()}: tier name")
         tiers[tier] = _validate_model_setting(requested_runtime, path, tier, raw_value)
 
+    role_variants = {}
+    if "role_variants" in data:
+        if requested_runtime != "opencode":
+            raise ValueError(f"{path.as_posix()}: role_variants is supported only for OpenCode")
+        role_variants = _validate_opencode_role_variants(path, data["role_variants"], tiers)
+
     metadata_keys = set(data).intersection(VERSIONED_CODEX_MODEL_SET_KEYS)
     version: Optional[str] = None
     mapping_digest: Optional[str] = None
@@ -550,6 +596,7 @@ def load_model_set(
         mapping_digest=mapping_digest,
         reasoning_projection=reasoning_projection,
         role_overrides=role_overrides,
+        role_variants=role_variants,
     )
 
 
@@ -646,6 +693,7 @@ def resolve_agent_model_bindings(
                     f"tier '{override['expected_tier']}', found '{actual_tier}'"
                 )
 
+    profile_variants = model_set.role_variants.get(profile.name, {})
     resolved: Dict[str, Dict[str, Any]] = {}
     for agent in safe_agents:
         tier = profile.models.get(agent)
@@ -656,6 +704,11 @@ def resolve_agent_model_bindings(
                 f"{profile.path.as_posix()}: agent '{agent}' references unknown tier '{tier}' not present in model set {model_set.path.as_posix()}"
             )
         setting = _copy_setting(model_set.tiers[tier])
+        variant = profile_variants.get(tier, {}).get(agent)
+        if variant is not None:
+            if not isinstance(setting, str):
+                raise ValueError(f"{model_set.path.as_posix()}: invalid OpenCode model setting")
+            setting = f"{setting.partition('#')[0]}#{variant}"
         role_override: Optional[Dict[str, str]] = None
         if resolved_runtime == "codex":
             candidate = model_set.role_overrides.get(agent)

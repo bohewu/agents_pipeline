@@ -20,6 +20,7 @@ assert SPEC and SPEC.loader
 PROFILE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = PROFILE
 SPEC.loader.exec_module(PROFILE)
+import opencode_workspace_profile as OPENCODE
 
 
 class TtyStringIO(io.StringIO):
@@ -56,6 +57,7 @@ class AgentProfileTargetTests(unittest.TestCase):
                 "codex": workspace / ".codex",
                 "claude": workspace / ".claude/agents",
                 "copilot": workspace / ".github/agents",
+                "opencode": workspace / ".opencode",
             }
             for runtime, target in expected.items():
                 with self.subTest(runtime=runtime):
@@ -1030,16 +1032,47 @@ class AgentProfileManifestTests(unittest.TestCase):
 
 
 class AgentProfileSurfaceTests(unittest.TestCase):
-    def test_cli_sources_do_not_reference_retired_runtime(self) -> None:
-        forbidden = "open" + "code"
-        for relative in (
-            "tools/agent-profile.py",
-            "scripts/agent-profile.sh",
-            "scripts/agent-profile.ps1",
-        ):
-            with self.subTest(path=relative):
-                content = (REPO_ROOT / relative).read_text(encoding="utf-8").lower()
-                self.assertNotIn(forbidden, content)
+    def test_opencode_profiles_default_to_workspace_and_the_builtin_catalog(self) -> None:
+        args = parse("set", "balanced", "--runtime", "opencode")
+        request = PROFILE.resolve_request(
+            args, stdin=NonTtyStringIO(), stdout=NonTtyStringIO()
+        )
+        self.assertEqual(request.scope, "workspace")
+        self.assertEqual(request.model_set, "openai")
+
+        args = parse("set", "balanced", "--runtime", "opencode", "--scope", "global")
+        with self.assertRaisesRegex(PROFILE.ProfileError, "workspace-only"):
+            PROFILE.resolve_request(
+                args, stdin=NonTtyStringIO(), stdout=NonTtyStringIO()
+            )
+
+    @unittest.skipUnless(hasattr(os, "openpty"), "requires a POSIX pseudo-terminal")
+    def test_opencode_catalog_choices_on_a_terminal(self) -> None:
+        for answer, expected in ((b"2\n", "openai-fixed"), (b"\n", "openai")):
+            with self.subTest(answer=answer):
+                master, slave = os.openpty()
+                with os.fdopen(master, "rb", buffering=0) as terminal, os.fdopen(slave, "w") as stdout:
+                    with open(slave, "r", closefd=False) as stdin:
+                        os.write(master, answer)
+                        request = PROFILE.resolve_request(
+                            parse("set", "balanced", "--runtime", "opencode", "--workspace", str(REPO_ROOT)),
+                            stdin=stdin, stdout=stdout,
+                        )
+                        stdout.flush()
+                        os.set_blocking(master, False)
+                        prompt = terminal.read().decode()
+                self.assertIn("1) openai —", prompt)
+                self.assertIn("2) openai-fixed —", prompt)
+                self.assertEqual(request.model_set, expected)
+
+    def test_opencode_custom_catalog_requires_explicit_noninteractive_selection(self) -> None:
+        args = ["set", "balanced", "--runtime", "opencode", "--model-set-dir",
+                str(REPO_ROOT / "runtimes/opencode/model-sets")]
+        with self.assertRaisesRegex(PROFILE.ProfileError, "Missing required model_set"):
+            PROFILE.resolve_request(parse(*args), stdin=NonTtyStringIO(), stdout=NonTtyStringIO())
+        request = PROFILE.resolve_request(parse(*args, "--model-set", "openai-fixed"),
+                                          stdin=NonTtyStringIO(), stdout=NonTtyStringIO())
+        self.assertEqual(request.model_set, "openai-fixed")
 
     def test_subprocess_non_tty_never_waits_for_input(self) -> None:
         completed = subprocess.run(
@@ -1052,6 +1085,120 @@ class AgentProfileSurfaceTests(unittest.TestCase):
         )
         self.assertEqual(completed.returncode, 2)
         self.assertIn("Missing required action in non-interactive mode", completed.stderr)
+
+
+class OpenCodeWorkspaceProfileTests(unittest.TestCase):
+    executor = "agents-pipeline/executor"
+    model = "openai/gpt-6.2-sol"
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.workspace = root / "project"
+        self.workspace.mkdir()
+        self.overlay = self.workspace / ".opencode/opencode.jsonc"
+        self.pin = root / "user.json"
+        self.profiles = root / "profiles"
+        self.profiles.mkdir()
+        for name in ("balanced", "frugal"):
+            (self.profiles / f"{name}.json").write_text(json.dumps({
+                "name": name, "runtime": "neutral", "models": {"executor": "standard"},
+            }))
+
+    def cli(self, *args: str, workspace: Path | None = None) -> tuple[int, str]:
+        output = io.StringIO()
+        with mock.patch("sys.stdout", output), mock.patch("sys.stderr", output):
+            code = PROFILE.main([*args, "--runtime", "opencode", "--workspace", str(workspace or self.workspace),
+                                 "--profile-dir", str(self.profiles), "--json"])
+        return code, output.getvalue()
+
+    def debug(self, *args: str, cwd: Path) -> str:
+        if args == ("debug", "config", "--standalone"):
+            return json.dumps([{"type": "document", "path": str(self.overlay)}])
+        self.assertEqual(args, ("debug", "agents", "--standalone"))
+        selector = None
+        if self.overlay.exists():
+            body = self.overlay.read_bytes().split(b"\n", 1)[1]
+            selector = json.loads(body)["agents"][self.executor]["model"]
+        if self.pin.exists():
+            selector = json.loads(self.pin.read_bytes())["agents"][self.executor]["model"]
+        agent = {"id": self.executor, "mode": "subagent", "system": OPENCODE.ROLE_MARKER}
+        if selector:
+            provider, model = selector.split("/")
+            name, _, variant = model.partition("#")
+            agent["model"] = {"providerID": provider, "id": name, "variant": variant}
+        return json.dumps([agent])
+
+    def test_switch_detects_previously_matching_pin_and_restores_exact_bytes(self) -> None:
+        with mock.patch.object(OPENCODE, "run_opencode", side_effect=self.debug):
+            code, output = self.cli("set", "balanced", "--model-set", "openai-fixed")
+            self.assertEqual(code, 0, output)
+            # An owned file may have a differently formatted header.
+            previous = self.overlay.read_bytes().replace(b'{"profile"', b'{ "profile"', 1)
+            self.overlay.write_bytes(previous)
+            pin = json.dumps({"agents": {self.executor: {"model": self.model + "#high"}}}).encode()
+            self.pin.write_bytes(pin)
+            code, output = self.cli("set", "frugal", "--model-set", "openai-fixed")
+            self.assertNotEqual(code, 0)
+            self.assertIn(f"{self.executor}: expected {self.model}#medium, loaded {self.model}#high", output)
+            self.assertEqual(self.overlay.read_bytes(), previous)
+            self.assertEqual(self.pin.read_bytes(), pin)
+
+    def test_first_set_failure_preserves_intervening_edits_and_dry_run_skips_write(self) -> None:
+        with mock.patch.object(OPENCODE, "run_opencode", side_effect=self.debug):
+            code, output = self.cli("set", "frugal", "--model-set", "openai-fixed", "--dry-run")
+            self.assertEqual(code, 0, output)
+            self.assertFalse(self.overlay.parent.exists())
+
+        initial = self.debug("debug", "agents", "--standalone", cwd=self.workspace)
+        for edited in (False, True):
+            with self.subTest(edited=edited):
+                def failed_verification(*args, cwd):
+                    if self.overlay.exists() and edited:
+                        self.overlay.write_bytes(b"user edit")
+                    return initial
+
+                with mock.patch.object(OPENCODE, "run_opencode", side_effect=failed_verification):
+                    code, output = self.cli("set", "frugal", "--model-set", "openai-fixed")
+                self.assertNotEqual(code, 0)
+                self.assertIn("conflict", output)
+                if edited:
+                    self.assertEqual(self.overlay.read_bytes(), b"user edit")
+                    self.assertIn("Could not roll back", output)
+                else:
+                    self.assertFalse(self.overlay.exists())
+
+    def test_nested_status_uses_active_ancestor_and_clear_targets_only_child(self) -> None:
+        child = self.workspace / "child"
+        child.mkdir()
+        with mock.patch.object(OPENCODE, "run_opencode", side_effect=self.debug):
+            code, output = self.cli("set", "balanced", "--model-set", "openai-fixed")
+            self.assertEqual(code, 0, output)
+            previous = self.overlay.read_bytes()
+            for pinned in (False, True):
+                if pinned:
+                    self.pin.write_text(json.dumps({"agents": {self.executor: {"model": self.model + "#medium"}}}))
+                code, output = self.cli("status", workspace=child)
+                self.assertEqual(code, 0, output)
+                status = json.loads(output)
+                self.assertFalse(status["installed"])
+                self.assertEqual(status["mode"], "ancestor")
+                self.assertEqual(status["inherited_from"], str(self.overlay))
+                self.assertEqual(status["profile"], "balanced")
+                self.assertEqual(status["model_set"], "openai-fixed")
+                self.assertEqual(status["models"][self.executor], self.model + "#high")
+                self.assertEqual(status["effective_models"][self.executor], self.model + ("#medium" if pinned else "#high"))
+                self.assertEqual(status["health"], "conflict" if pinned else "ok")
+                self.assertEqual(status.get("conflicting_roles", []), [self.executor] if pinned else [])
+            code, output = self.cli("clear", workspace=child)
+            self.assertEqual(code, 0, output)
+            self.assertEqual(self.overlay.read_bytes(), previous)
+            self.assertFalse((child / ".opencode").exists())
+        with mock.patch.object(OPENCODE, "run_opencode", return_value="[]"):
+            code, output = self.cli("status", workspace=child)
+            self.assertEqual(code, 0, output)
+            self.assertEqual(json.loads(output)["mode"], "inherit")
 
 
 if __name__ == "__main__":

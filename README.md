@@ -1,6 +1,6 @@
 # Multi-Agent Pipeline
 
-Codex-first multi-agent workflow assets with a runtime-neutral source core and best-effort exports for Claude Code and GitHub Copilot.
+Codex-first multi-agent workflows with a runtime-neutral source core, best-effort exports for Claude Code and GitHub Copilot, and experimental OpenCode V2 workspace profiles.
 
 ## Quick links
 
@@ -8,6 +8,7 @@ Codex-first multi-agent workflow assets with a runtime-neutral source core and b
 - [Globally installed skills](#globally-installed-skills)
 - [Interactive profile manager](#interactive-runtime-and-model-profile-setup)
 - [Codex workspace profile](#codex-workspace-profile)
+- [OpenCode V2 workspace profiles](#opencode-v2-workspace-profiles)
 - [Workspace trust and eligibility](#workspace-trust-and-eligibility)
 - [Modes and Pipeline entry points](#modes)
 - [Runtime profile details](docs/runtime-agent-model-profiles.md#codex-workspace-profile)
@@ -22,7 +23,7 @@ Codex-first multi-agent workflow assets with a runtime-neutral source core and b
 | Codex | Tier 1 | Primary installer, documentation, workflow development, and CI validation |
 | Claude Code | Tier 2 | Generated subagent files and export/install smoke validation |
 | GitHub Copilot | Tier 2 | Generated custom agents and export/install smoke validation |
-| OpenCode | Ended | Use the frozen `v0.26.1` release; it is not built from current main |
+| OpenCode V2 | Experimental | [Leaf subagents and workspace model profiles](#opencode-v2-workspace-profiles) |
 
 Tier 2 is intentionally bounded: the adapters preserve useful prompt behavior and mode aliases, but do not promise Codex feature parity.
 
@@ -35,7 +36,7 @@ Tier 2 is intentionally bounded: the adapters preserve useful prompt behavior an
 - Status/checkpoint writing is a portable Node CLI instead of a runtime plugin.
 - A runtime-neutral profile manager provides interactive or scripted `set`/`status`/`clear`/`list` flows. Runtime assets and model-free Codex roles are installed globally once; Codex workspace profiles materialize only profile-specific role TOML plus a managed config block and manifest, without copying skills, scripts, protocols, or the support tree.
 - Codex named workspace profiles use the sole built-in `openai@6` catalog and `openai-gpt6-v1@3` projection: GPT-6 Luna / GPT-6.2 Sol / GPT-6.2 Astra map to mini/standard/strong. The workspace manifest pins that identity for status and resume checks; retired configurations require explicit refresh.
-- OpenCode commands, plugins, tools, installers, model catalogs, and release targets were removed from main.
+- OpenCode V2 uses one global leaf-agent export and project-local model overlays.
 - Claude Code and Copilot remain inexpensive Tier 2 adapters; Codex remains the only first-class runtime.
 
 There is no `$run-goal` skill, and `run-goal` is not part of the mode manifest. Use the host runtime's native task/session/goal facilities for long-running work.
@@ -78,13 +79,13 @@ Requires Codex CLI 0.145.0 or newer for managed multi-agent V2 dispatch and per-
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.47.1"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
+$tag = "v0.48.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.47.1" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
+tag="v0.48.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
 ```
 
 ### Claude Code (best effort)
@@ -92,13 +93,13 @@ tag="v0.47.1" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubu
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.47.1"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
+$tag = "v0.48.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.47.1" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
+tag="v0.48.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
 ```
 
 ### GitHub Copilot (best effort)
@@ -106,16 +107,16 @@ tag="v0.47.1" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.github
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.47.1"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
+$tag = "v0.48.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.47.1" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
+tag="v0.48.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
 ```
 
-Release invariant: `VERSION=0.47.1` must release as `v0.47.1`.
+Release invariant: `VERSION=0.48.0` must release as `v0.48.0`.
 
 <!-- END current-release -->
 
@@ -239,6 +240,28 @@ bash scripts/install-copilot.sh --dry-run
 ```
 
 PowerShell equivalents use `scripts/install-*.ps1` with `-DryRun`.
+
+## OpenCode V2 workspace profiles
+
+With OpenCode V2 on `PATH` and Python 3.11+, run these commands from a source checkout or an extracted release bundle. Keep that directory available: the installed roles reference the protocols inside it.
+
+```bash
+python3 scripts/install-opencode-agents.py
+python3 tools/agent-profile.py set balanced --runtime opencode --workspace /path/to/project --model-set openai-fixed
+python3 tools/agent-profile.py status --runtime opencode --workspace /path/to/project --json
+```
+
+The installer registers the subagent definitions globally once. The profile writes a local workspace config and selects models for roles such as `agents-pipeline/repo-scout` and `agents-pipeline/reviewer`. The main session keeps its own model.
+
+| Profile | Luna `#high` | Sol `#medium` | Sol `#high` | Astra `#high` |
+|---|---:|---:|---:|---:|
+| `frugal` | 15 | 17 | 0 | 5 |
+| `balanced` | 9 | 14 | 4 | 10 |
+| `premium` | 9 | 10 | 3 | 15 |
+
+All counts are for `openai-fixed`. Use `openai` to let each model use its default variant, or [configure a custom model set](docs/developer-install.md#opencode-v2-workspace-profiles) for another provider. To remove the generated workspace settings, run `python3 tools/agent-profile.py clear --runtime opencode --workspace /path/to/project`.
+
+OpenCode V2 support covers leaf-role routing. The formal `$run-*` workflows, adaptive effort, Codex child traces, and capability recovery remain on Codex.
 
 ## Interactive runtime and model-profile setup
 
@@ -464,16 +487,16 @@ python3 tools/validate-schema.py \
 - [Protocol summary](protocols/PROTOCOL_SUMMARY.md)
 - [Security policy](SECURITY.md)
 
-## Legacy OpenCode support
+## Legacy OpenCode V1 support
 
 <!-- BEGIN legacy-opencode-v0.26.1 -->
 
-OpenCode support ended at `v0.26.1`. Current `main` no longer contains an OpenCode runtime or installer. OpenCode users should use the documentation and installers from the [`v0.26.1` tag](https://github.com/bohewu/agents_pipeline/tree/v0.26.1).
+The OpenCode V1 workflow distribution is frozen at [`v0.26.1`](https://github.com/bohewu/agents_pipeline/tree/v0.26.1).
 
 <!-- END legacy-opencode-v0.26.1 -->
 
 ## Release
 
-The release workflow builds `agents-pipeline-bundle-v<version>.tar.gz` and `.zip`, plus checksums and attestations. The bundle contains the neutral source, retained runtime adapters, model catalogs, interactive profile manager, and status writer; it contains no `opencode/` tree.
+The release workflow builds `agents-pipeline-bundle-v<version>.tar.gz` and `.zip`, plus checksums and attestations. The bundle includes the neutral source, runtime adapters, model catalogs, interactive profile manager, and status writer, including the OpenCode V2 installer and workspace profiles.
 
 See [CHANGELOG.md](CHANGELOG.md) for version history.

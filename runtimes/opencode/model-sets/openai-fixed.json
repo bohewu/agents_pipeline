@@ -1,0 +1,27 @@
+{
+  "name": "openai-fixed",
+  "runtime": "opencode",
+  "description": "OpenAI models with fixed reasoning variants for general workspace use.",
+  "tiers": {
+    "mini": "openai/gpt-6-luna#high",
+    "standard": "openai/gpt-6.2-sol#medium",
+    "strong": "openai/gpt-6.2-astra#high"
+  },
+  "role_variants": {
+    "balanced": {
+      "standard": {
+        "analysis-complexity": "high",
+        "committee-qa": "high",
+        "executor": "high",
+        "ux-task-flow": "high"
+      }
+    },
+    "premium": {
+      "standard": {
+        "committee-qa": "high",
+        "executor": "high",
+        "ux-task-flow": "high"
+      }
+    }
+  }
+}
