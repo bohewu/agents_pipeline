@@ -6,6 +6,12 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.49.1] - 2026-12-04
+
+### Fixed
+
+- Updated the macOS installer check for the 18-skill catalog and corrected the Windows fixture for upgrades from pre-Decide installs. These checks blocked publishing the `v0.49.0` bundle.
+
 ## [0.49.0] - 2026-12-04
 
 ### Added

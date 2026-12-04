@@ -270,9 +270,12 @@ Describe "install-codex.ps1 managed mode skills" {
         $LASTEXITCODE | Should -Be 0
         $manifestPath = Join-Path $targetPath ".agents-pipeline-codex-manifest.json"
         $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-        $manifest.managed_skill_names = @($manifest.managed_skill_names | Where-Object { $_ -ne "decide" })
+        $missingSkills = @("decide", "opencode-exec")
+        $manifest.managed_skill_names = @($manifest.managed_skill_names | Where-Object { $_ -notin $missingSkills })
         $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding utf8
-        Remove-Item -LiteralPath (Join-Path $userSkillsRoot "decide") -Recurse -Force
+        foreach ($skillName in $missingSkills) {
+            Remove-Item -LiteralPath (Join-Path $userSkillsRoot $skillName) -Recurse -Force
+        }
         $configPath = Join-Path $targetPath "config.toml"
         $beforeConfig = [System.IO.File]::ReadAllText($configPath)
         $beforeManifest = [System.IO.File]::ReadAllText($manifestPath)
@@ -280,14 +283,18 @@ Describe "install-codex.ps1 managed mode skills" {
         & $scriptPath -Target $targetPath -UserSkillsRoot $userSkillsRoot -NoBackup -DryRun | Out-Null
         $LASTEXITCODE | Should -Be 0
         [System.IO.File]::ReadAllText($manifestPath) | Should -BeExactly $beforeManifest
-        Test-Path -LiteralPath (Join-Path $userSkillsRoot "decide") | Should -BeFalse
+        foreach ($skillName in $missingSkills) {
+            Test-Path -LiteralPath (Join-Path $userSkillsRoot $skillName) | Should -BeFalse
+        }
         & $scriptPath -Target $targetPath -UserSkillsRoot $userSkillsRoot -NoBackup | Out-Null
         $LASTEXITCODE | Should -Be 0
         $updated = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
         ($updated.managed_skill_names -join ',') | Should -BeExactly (($managedSkillNames | Sort-Object) -join ',')
         $updated.managed_skill_sync_state | Should -BeExactly "ready"
         [System.IO.File]::ReadAllText($configPath) | Should -BeExactly $beforeConfig
-        Test-Path -LiteralPath (Join-Path $userSkillsRoot "decide/SKILL.md") | Should -BeTrue
+        foreach ($skillName in $missingSkills) {
+            Test-Path -LiteralPath (Join-Path $userSkillsRoot "$skillName/SKILL.md") | Should -BeTrue
+        }
     }
 
     It "repairs Windows ACLs after replacing markerless managed roots" -Skip:($env:OS -ne "Windows_NT") {
