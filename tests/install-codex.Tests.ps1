@@ -233,6 +233,7 @@ Describe "install-codex.ps1 managed mode skills" {
             "decide",
             "devtools-ux-audit",
             "frontend-aesthetic-director",
+            "opencode-exec",
             "ui-communication-designer",
             "ui-ux-workflow"
         )
@@ -414,7 +415,7 @@ Describe "install-codex.ps1 workspace profile overlay" {
             @(Get-ChildItem -LiteralPath $userSkillsRoot -Directory -Filter "run-*").Count |
                 Should -Be 11
             @(Get-ChildItem -LiteralPath $userSkillsRoot -Directory | Where-Object { -not $_.Name.StartsWith(".") }).Count |
-                Should -Be 17
+                Should -Be 18
 
             & $profileTool clear -Runtime codex -Scope workspace -Workspace $workspace | Out-Null
             $LASTEXITCODE | Should -Be 0

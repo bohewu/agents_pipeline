@@ -30,6 +30,7 @@ CAPABILITY_SKILLS = (
     "decide",
     "devtools-ux-audit",
     "frontend-aesthetic-director",
+    "opencode-exec",
     "ui-communication-designer",
     "ui-ux-workflow",
 )
@@ -138,7 +139,7 @@ class CodexSkillInstallerIntegrationTest(unittest.TestCase):
                     skill_root / "agents" / "openai.yaml"
                 ).read_text(encoding="utf-8")
                 self.assertIn(f"${name}", openai_metadata)
-                if name in WORKFLOW_SKILLS:
+                if name in WORKFLOW_SKILLS or name == "opencode-exec":
                     self.assertIn("allow_implicit_invocation: false", openai_metadata)
                 marker = json.loads(
                     (skill_root / ".agents-pipeline-skill.json").read_text(
@@ -228,7 +229,7 @@ class CodexSkillInstallerIntegrationTest(unittest.TestCase):
                 installed_art_director,
             )
 
-    def test_upgrade_from_pre_decide_manifest_preserves_settings_and_adds_skill(self) -> None:
+    def test_upgrade_from_pre_decide_manifest_preserves_settings_and_adds_skills(self) -> None:
         with tempfile.TemporaryDirectory() as raw_temp:
             home = Path(raw_temp) / "home"
             self.run_installer(home, "--no-backup")
@@ -236,9 +237,11 @@ class CodexSkillInstallerIntegrationTest(unittest.TestCase):
             skills = home / ".agents" / "skills"
             manifest_path = target / ".agents-pipeline-codex-manifest.json"
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            manifest["managed_skill_names"].remove("decide")
+            missing_skills = ("decide", "opencode-exec")
+            for name in missing_skills:
+                manifest["managed_skill_names"].remove(name)
+                shutil.rmtree(skills / name)
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-            shutil.rmtree(skills / "decide")
             config_path = target / "config.toml"
             before_config = config_path.read_bytes()
             before_manifest = manifest_path.read_bytes()
@@ -246,7 +249,8 @@ class CodexSkillInstallerIntegrationTest(unittest.TestCase):
             self.run_installer(home, "--no-backup", "--dry-run")
             self.assertEqual(manifest_path.read_bytes(), before_manifest)
             self.assertEqual(config_path.read_bytes(), before_config)
-            self.assertFalse((skills / "decide").exists())
+            for name in missing_skills:
+                self.assertFalse((skills / name).exists())
             self.run_installer(home, "--no-backup")
             updated = json.loads(manifest_path.read_text(encoding="utf-8"))
             self.assertEqual(updated["managed_skill_names"], sorted(MANAGED_SKILLS))

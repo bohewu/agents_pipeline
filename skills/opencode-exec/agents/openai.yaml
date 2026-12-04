@@ -1,0 +1,6 @@
+interface:
+  display_name: "OpenCode Exec"
+  short_description: "Delegate one bounded task to the OpenCode CLI"
+  default_prompt: "Use $opencode-exec to perform this task in OpenCode and verify the result."
+policy:
+  allow_implicit_invocation: false

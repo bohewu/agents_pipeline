@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-04
+
+### Added
+
+- Added `opencode-exec`, a portable skill for handing one task from a shell-capable harness to a fresh OpenCode V2 session and verifying the result at the caller. It uses OpenCode's defaults unless the user selects a `provider/model#variant`.
+- The Codex installer now publishes `opencode-exec` to the shared user-skill directory and accepts existing 16- and 17-skill installations for upgrade.
+
 ## [0.48.0] - 2026-12-01
 
 ### Added

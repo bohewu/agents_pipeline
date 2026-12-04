@@ -29,6 +29,7 @@ CAPABILITY_SKILL_NAMES = (
     "decide",
     "devtools-ux-audit",
     "frontend-aesthetic-director",
+    "opencode-exec",
     "ui-communication-designer",
     "ui-ux-workflow",
 )
