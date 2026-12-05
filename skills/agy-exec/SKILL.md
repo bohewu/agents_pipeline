@@ -16,13 +16,38 @@ conversation. The caller owns the handoff and verifies the result.
    workspace, inspect the initial status to distinguish existing changes.
 2. Check `agy --version` and, if flags are in doubt, `agy --help` in the caller's
    environment. Use the account and authentication already configured in the
-   installed CLI. Keep its permission settings. If authentication is missing,
-   report it as a blocker.
+   installed CLI. Keep its permission settings. For a local Linux keyring
+   sign-in, check the launch environment below before reporting an auth blocker.
 3. Write a short handoff starting with `Task:`. Include relevant paths, work
    limits, checks, and the requested output. Omit unrelated conversation and
    credentials. Tell Antigravity to preserve existing changes, work directly
    without delegating further, and report changed paths, checks, and blockers.
    The handoff does not authorize a commit or push.
+
+### Local Linux keyring sign-in
+
+`agy` can mistake inherited `SSH_CONNECTION` or `SSH_CLIENT` variables for a
+remote session and miss the login in the desktop keyring. If either is present,
+check whether the caller is actually running locally. Check presence only;
+do not print the values.
+
+Only when the caller is on the same Linux desktop host and user account as a
+working local `agy` login, and the variables are stale, remove both from the
+environment of each `agy` subprocess for this invocation. Apply the same
+environment to `agy models` and the task launch. Keep the caller's environment,
+`HOME`, `DBUS_SESSION_BUS_ADDRESS`, and `XDG_RUNTIME_DIR` unchanged. A bounded
+authentication check without submitting a task is:
+
+```sh
+env -u SSH_CONNECTION -u SSH_CLIENT agy --output-format json \
+  --print-timeout 20s --print /model < /dev/null
+```
+
+Keep the SSH environment intact for real SSH, remote runners, and unknown
+environments. If the appropriate auth path still fails, report the blocker and
+point to [Antigravity authentication](https://antigravity.google/docs/install/).
+After a failed task launch, change the subprocess environment and try again
+only if you can confirm that no task started.
 
 ## Select a model
 

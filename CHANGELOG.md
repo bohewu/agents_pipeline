@@ -6,6 +6,12 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.50.1] - 2026-12-05
+
+### Fixed
+
+- `agy-exec` now handles stale SSH environment markers on a confirmed local Linux desktop so Antigravity can reuse the existing keyring login. The workaround applies only to the `agy` subprocess and leaves real SSH sessions unchanged.
+
 ## [0.50.0] - 2026-12-05
 
 ### Added
