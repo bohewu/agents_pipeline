@@ -6,6 +6,16 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-05
+
+### Added
+
+- Added the portable `agy-exec` skill to the managed Codex catalog and release bundle.
+
+### Changed
+
+- `agy-exec` and `opencode-exec` offer opt-in model auto with bundled examples and use the target CLI's settings by default.
+
 ## [0.49.1] - 2026-12-04
 
 ### Fixed

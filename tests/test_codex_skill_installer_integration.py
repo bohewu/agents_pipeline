@@ -26,6 +26,7 @@ WORKFLOW_SKILLS = (
     "run-committee",
 )
 CAPABILITY_SKILLS = (
+    "agy-exec",
     "artgen-scaffold",
     "decide",
     "devtools-ux-audit",
@@ -139,8 +140,11 @@ class CodexSkillInstallerIntegrationTest(unittest.TestCase):
                     skill_root / "agents" / "openai.yaml"
                 ).read_text(encoding="utf-8")
                 self.assertIn(f"${name}", openai_metadata)
-                if name in WORKFLOW_SKILLS or name == "opencode-exec":
+                if name in WORKFLOW_SKILLS or name in {"agy-exec", "opencode-exec"}:
                     self.assertIn("allow_implicit_invocation: false", openai_metadata)
+                if name in {"agy-exec", "opencode-exec"}:
+                    self.assertTrue((skill_root / "references" / "auto-models.md").is_file())
+                    self.assertIn("(references/auto-models.md)", skill_text)
                 marker = json.loads(
                     (skill_root / ".agents-pipeline-skill.json").read_text(
                         encoding="utf-8"
@@ -168,6 +172,8 @@ class CodexSkillInstallerIntegrationTest(unittest.TestCase):
             self.assert_managed_collection(home / ".agents" / "skills")
             self.assertIn("`$run-adaptive`", result.stdout)
             self.assertIn("`$run-pipeline <task>`", result.stdout)
+            self.assertIn("`$agy-exec`", result.stdout)
+            self.assertIn("`$opencode-exec`", result.stdout)
             self.assertIn("compatibility aliases", result.stdout)
             manifest = json.loads(
                 (home / ".codex" / ".agents-pipeline-codex-manifest.json").read_text(
@@ -229,34 +235,40 @@ class CodexSkillInstallerIntegrationTest(unittest.TestCase):
                 installed_art_director,
             )
 
-    def test_upgrade_from_pre_decide_manifest_preserves_settings_and_adds_skills(self) -> None:
-        with tempfile.TemporaryDirectory() as raw_temp:
-            home = Path(raw_temp) / "home"
-            self.run_installer(home, "--no-backup")
-            target = home / ".codex"
-            skills = home / ".agents" / "skills"
-            manifest_path = target / ".agents-pipeline-codex-manifest.json"
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            missing_skills = ("decide", "opencode-exec")
-            for name in missing_skills:
-                manifest["managed_skill_names"].remove(name)
-                shutil.rmtree(skills / name)
-            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-            config_path = target / "config.toml"
-            before_config = config_path.read_bytes()
-            before_manifest = manifest_path.read_bytes()
+    def test_upgrade_from_shipped_skill_manifests_preserves_settings_and_adds_skills(
+        self,
+    ) -> None:
+        for catalog, missing_skills in (
+            ("pre-Decide", ("agy-exec", "decide", "opencode-exec")),
+            ("pre-OpenCode", ("agy-exec", "opencode-exec")),
+            ("v0.49.1", ("agy-exec",)),
+        ):
+            with self.subTest(catalog=catalog), tempfile.TemporaryDirectory() as raw_temp:
+                home = Path(raw_temp) / "home"
+                self.run_installer(home, "--no-backup")
+                target = home / ".codex"
+                skills = home / ".agents" / "skills"
+                manifest_path = target / ".agents-pipeline-codex-manifest.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                for name in missing_skills:
+                    manifest["managed_skill_names"].remove(name)
+                    shutil.rmtree(skills / name)
+                manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+                config_path = target / "config.toml"
+                before_config = config_path.read_bytes()
+                before_manifest = manifest_path.read_bytes()
 
-            self.run_installer(home, "--no-backup", "--dry-run")
-            self.assertEqual(manifest_path.read_bytes(), before_manifest)
-            self.assertEqual(config_path.read_bytes(), before_config)
-            for name in missing_skills:
-                self.assertFalse((skills / name).exists())
-            self.run_installer(home, "--no-backup")
-            updated = json.loads(manifest_path.read_text(encoding="utf-8"))
-            self.assertEqual(updated["managed_skill_names"], sorted(MANAGED_SKILLS))
-            self.assertEqual(updated["managed_skill_sync_state"], "ready")
-            self.assertEqual(config_path.read_bytes(), before_config)
-            self.assert_managed_collection(skills)
+                self.run_installer(home, "--no-backup", "--dry-run")
+                self.assertEqual(manifest_path.read_bytes(), before_manifest)
+                self.assertEqual(config_path.read_bytes(), before_config)
+                for name in missing_skills:
+                    self.assertFalse((skills / name).exists())
+                self.run_installer(home, "--no-backup")
+                updated = json.loads(manifest_path.read_text(encoding="utf-8"))
+                self.assertEqual(updated["managed_skill_names"], sorted(MANAGED_SKILLS))
+                self.assertEqual(updated["managed_skill_sync_state"], "ready")
+                self.assertEqual(config_path.read_bytes(), before_config)
+                self.assert_managed_collection(skills)
 
     def test_explicit_custom_global_target_requires_explicit_user_skill_root(
         self,

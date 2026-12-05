@@ -25,6 +25,7 @@ WORKFLOW_SKILL_NAMES = (
 )
 
 CAPABILITY_SKILL_NAMES = (
+    "agy-exec",
     "artgen-scaffold",
     "decide",
     "devtools-ux-audit",

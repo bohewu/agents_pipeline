@@ -79,13 +79,13 @@ Requires Codex CLI 0.145.0 or newer for managed multi-agent V2 dispatch and per-
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.49.1"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
+$tag = "v0.50.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.49.1" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
+tag="v0.50.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
 ```
 
 ### Claude Code (best effort)
@@ -93,13 +93,13 @@ tag="v0.49.1" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubu
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.49.1"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
+$tag = "v0.50.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.49.1" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
+tag="v0.50.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
 ```
 
 ### GitHub Copilot (best effort)
@@ -107,16 +107,16 @@ tag="v0.49.1" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.github
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.49.1"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
+$tag = "v0.50.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.49.1" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
+tag="v0.50.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
 ```
 
-Release invariant: `VERSION=0.49.1` must release as `v0.49.1`.
+Release invariant: `VERSION=0.50.0` must release as `v0.50.0`.
 
 <!-- END current-release -->
 
@@ -130,7 +130,7 @@ The normal global layout is:
 | Claude Code | `~/.claude/agents/` and `~/.claude/CLAUDE.md` | `~/.claude/agents-pipeline/` |
 | GitHub Copilot | `~/.copilot/agents/` | `~/.copilot/agents-pipeline/` |
 
-For the default `~/.codex` target, the official Codex user-skill root remains `~/.agents/skills`; the global installer publishes all 18 managed skills there: eleven workflow skills and seven capability skills. A custom Codex home requires an explicit `--user-skills-root` / `-UserSkillsRoot`. Each installed skill has a versioned ownership marker and content digest, but every existing real directory at a managed name—including `run-*`—is treated as opaque stale state, transactionally backed up, and replaced without requiring a marker or migration flag. Links, junctions/reparse points, and non-directory targets remain rejected. Modified managed copies are likewise preserved in the sibling backup area before restoration.
+For the default `~/.codex` target, this checkout's global installer publishes all 19 managed skills to the official Codex user-skill root at `~/.agents/skills`. The catalog includes eleven workflow skills and eight capability skills. A custom Codex home requires an explicit `--user-skills-root` / `-UserSkillsRoot`. Each installed skill has a versioned ownership marker and content digest, but every existing real directory at a managed name—including `run-*`—is treated as opaque stale state, transactionally backed up, and replaced without requiring a marker or migration flag. Links, junctions/reparse points, and non-directory targets remain rejected. Modified managed copies are likewise preserved in the sibling backup area before restoration.
 
 `--migrate-legacy-skills` on Bash and `-MigrateLegacySkills` on PowerShell remain accepted compatibility options, but are no longer required. An existing real `~/.codex/agents-pipeline` support root is also transactionally replaced when its marker is absent or unreadable. Installation validates that its resulting files are immediately readable, including the Windows ACL reset and validation path.
 
@@ -140,6 +140,7 @@ Workflow entry skills are documented under [Modes](#modes). The additional globa
 
 | Skill | Use |
 |---|---|
+| [`$agy-exec`](skills/agy-exec/SKILL.md) | Delegate one bounded task to the Antigravity CLI from another session or harness |
 | [`$decide`](skills/decide/SKILL.md) | Explicit, advisory Decisions API predicates, choices and rubric scores |
 | [`$artgen-scaffold`](skills/artgen-scaffold/SKILL.md) | Versioned 2D asset briefs and copy-ready generation prompts |
 | [`$devtools-ux-audit`](skills/devtools-ux-audit/SKILL.md) | Viewport-specific browser UX evidence |
@@ -148,29 +149,36 @@ Workflow entry skills are documented under [Modes](#modes). The additional globa
 | [`$ui-communication-designer`](skills/ui-communication-designer/SKILL.md) | Task-flow, screen, and microcopy clarification |
 | [`$ui-ux-workflow`](skills/ui-ux-workflow/SKILL.md) | Bounded conceptual UI/UX handoffs |
 
-All 18 are installed globally once. Workspace profile setup does not copy or customize skills; it materializes only project-local role TOML and registrations for the selected resource profile.
+The managed catalog is installed globally. Workspace profile setup materializes
+project-local role TOML and registrations for the selected resource profile.
 
-#### Use OpenCode Exec across harnesses
+#### Use Antigravity Exec and OpenCode Exec across harnesses
 
-The caller needs shell access in the target workspace and an authenticated
-OpenCode V2 CLI on `PATH`. The standard Codex install publishes the skill to
-`~/.agents/skills/`, which OpenCode also reads. For a standalone install, copy
-the [`skills/opencode-exec/`](skills/opencode-exec/) directory to the caller's
-skill root:
+The caller needs shell access in the target workspace and the corresponding
+authenticated CLI on `PATH` (`agy` or OpenCode V2's `opencode`). For standalone
+use, copy the full [`skills/agy-exec/`](skills/agy-exec/) or
+[`skills/opencode-exec/`](skills/opencode-exec/) directory to the caller's
+skill root. In another shell-capable harness, open that directory's `SKILL.md`
+and explicitly ask the caller to follow it for the task.
 
-| Caller | User skill root | Invocation |
-|---|---|---|
-| Codex | `~/.agents/skills/` | `$opencode-exec <task>` |
-| OpenCode V2 | `~/.agents/skills/` | `@opencode-exec <task>` |
-| Claude Code | `~/.claude/skills/` | `/opencode-exec <task>` |
+| Caller | User skill root | Antigravity invocation | OpenCode invocation |
+|---|---|---|---|
+| Codex | `~/.agents/skills/` | `$agy-exec <task>` | `$opencode-exec <task>` |
+| OpenCode V2 | `~/.agents/skills/` | `@agy-exec <task>` | `@opencode-exec <task>` |
+| Claude Code | `~/.claude/skills/` | `/agy-exec <task>` | `/opencode-exec <task>` |
 
 For example, pass `Fix the broken link in README.md. Only edit that file and
 verify the new target exists.` as the task. The caller checks the resulting
-changes and reports the OpenCode result.
+changes and reports the outcome.
 
-To override OpenCode's defaults, include a selector such as
-`openai/gpt-6.2-sol#high` in the request. The caller passes it with `--model`;
-the optional `#variant` must be supported by the selected model.
+Both skills use the target CLI's settings by default. Include a model or effort
+in the request to select it explicitly. Antigravity accepts `--model` with a
+model slug and `--effort` for a separate effort. OpenCode uses `provider/model` with an optional
+`#variant` supported by that model. To opt in to model auto, add
+`Use model auto for this task.` The caller checks the target CLI's catalog,
+chooses a selector for the task, and reports it before launching.
+[Antigravity examples](skills/agy-exec/references/auto-models.md)
+· [OpenCode examples](skills/opencode-exec/references/auto-models.md)
 
 ### Optional Decide setup
 

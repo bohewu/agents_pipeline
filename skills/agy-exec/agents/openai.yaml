@@ -1,0 +1,6 @@
+interface:
+  display_name: "Antigravity Exec"
+  short_description: "Delegate one bounded task to the Antigravity CLI"
+  default_prompt: "Use $agy-exec to perform this task in Antigravity and verify the result."
+policy:
+  allow_implicit_invocation: false

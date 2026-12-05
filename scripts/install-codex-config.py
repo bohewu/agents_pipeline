@@ -802,10 +802,14 @@ def parse_manifest(path: Path) -> Optional[Dict[str, object]]:
                 # the full current catalog in write_manifest().
                 or raw_skill_names not in (
                     sorted(MANAGED_SKILL_NAMES),
-                    sorted(name for name in MANAGED_SKILL_NAMES if name != "opencode-exec"),
+                    sorted(name for name in MANAGED_SKILL_NAMES if name != "agy-exec"),
                     sorted(
                         name for name in MANAGED_SKILL_NAMES
-                        if name not in {"decide", "opencode-exec"}
+                        if name not in {"agy-exec", "opencode-exec"}
+                    ),
+                    sorted(
+                        name for name in MANAGED_SKILL_NAMES
+                        if name not in {"agy-exec", "decide", "opencode-exec"}
                     ),
                 )
                 or raw_marker_version != SKILL_MARKER_VERSION

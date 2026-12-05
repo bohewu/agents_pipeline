@@ -128,6 +128,12 @@ jobs:
           test -f "${BUNDLE_DIR}/protocols/MATERIALITY_GATE.md"
           test -f "${BUNDLE_DIR}/protocols/capability-recovery-policy.json"
           test -f "${BUNDLE_DIR}/protocols/reasoning-policy.json"
+          test -f "${BUNDLE_DIR}/skills/agy-exec/SKILL.md"
+          test -f "${BUNDLE_DIR}/skills/agy-exec/agents/openai.yaml"
+          test -f "${BUNDLE_DIR}/skills/agy-exec/references/auto-models.md"
+          test -f "${BUNDLE_DIR}/skills/opencode-exec/SKILL.md"
+          test -f "${BUNDLE_DIR}/skills/opencode-exec/agents/openai.yaml"
+          test -f "${BUNDLE_DIR}/skills/opencode-exec/references/auto-models.md"
           test -f "${BUNDLE_DIR}/skills/ui-ux-workflow/SKILL.md"
           test -f "${BUNDLE_DIR}/skills/ui-ux-workflow/agents/openai.yaml"
           test -f "${BUNDLE_DIR}/skills/artgen-scaffold/SKILL.md"
@@ -183,15 +189,21 @@ jobs:
           python3 "${BUNDLE_DIR}/scripts/export-codex-agents.py" --source-agents "${BUNDLE_DIR}/agents" --target-dir "${BUNDLE_DIR}/.tmp-codex" --strict --dry-run
           python3 "${BUNDLE_DIR}/scripts/export-claude-agents.py" --source-agents "${BUNDLE_DIR}/agents" --target-dir "${BUNDLE_DIR}/.tmp-claude" --strict --dry-run
           python3 "${BUNDLE_DIR}/scripts/export-copilot-agents.py" --source-agents "${BUNDLE_DIR}/agents" --target-dir "${BUNDLE_DIR}/.tmp-copilot" --strict --dry-run
-          bash "${BUNDLE_DIR}/scripts/install-codex.sh" --target "${BUNDLE_DIR}/.tmp-install-codex" --dry-run --no-backup
-          python3 "${BUNDLE_DIR}/scripts/sync-codex-skills.py" --source-skills-root "${BUNDLE_DIR}/skills" --user-skills-root "${BUNDLE_DIR}/.tmp-user-skills" --support-root "${BUNDLE_DIR}"
-          test -f "${BUNDLE_DIR}/.tmp-user-skills/run-adaptive/SKILL.md"
-          test -f "${BUNDLE_DIR}/.tmp-user-skills/run-pipeline/SKILL.md"
-          test -f "${BUNDLE_DIR}/.tmp-user-skills/run-flow/.agents-pipeline-skill.json"
-          test -f "${BUNDLE_DIR}/.tmp-user-skills/ui-ux-workflow/SKILL.md"
-          test -f "${BUNDLE_DIR}/.tmp-user-skills/frontend-aesthetic-director/agents/openai.yaml"
-          test ! -e "${BUNDLE_DIR}/.tmp-user-skills/run-goal"
-          rm -rf "${BUNDLE_DIR}/.tmp-user-skills"
+          install_tmp="$(mktemp -d "${RUNNER_TEMP}/agents-pipeline-codex.XXXXXX")"
+          trap 'rm -rf "${install_tmp}"' EXIT
+          bash "${BUNDLE_DIR}/scripts/install-codex.sh" --target "${install_tmp}/codex" --user-skills-root "${install_tmp}/skills" --no-backup
+          test -f "${install_tmp}/skills/run-adaptive/SKILL.md"
+          test -f "${install_tmp}/skills/run-pipeline/SKILL.md"
+          test -f "${install_tmp}/skills/run-flow/.agents-pipeline-skill.json"
+          test -f "${install_tmp}/skills/ui-ux-workflow/SKILL.md"
+          test -f "${install_tmp}/skills/frontend-aesthetic-director/agents/openai.yaml"
+          test -f "${install_tmp}/skills/agy-exec/SKILL.md"
+          test -f "${install_tmp}/skills/agy-exec/agents/openai.yaml"
+          test -f "${install_tmp}/skills/agy-exec/references/auto-models.md"
+          test -f "${install_tmp}/skills/opencode-exec/SKILL.md"
+          test -f "${install_tmp}/skills/opencode-exec/agents/openai.yaml"
+          test -f "${install_tmp}/skills/opencode-exec/references/auto-models.md"
+          test ! -e "${install_tmp}/skills/run-goal"
           bash "${BUNDLE_DIR}/scripts/install-claude.sh" --target "${BUNDLE_DIR}/.tmp-install-claude" --dry-run --no-backup
           bash "${BUNDLE_DIR}/scripts/install-copilot.sh" --target "${BUNDLE_DIR}/.tmp-install-copilot" --dry-run --no-backup
           node "${BUNDLE_DIR}/tools/status-event.js" --help >/dev/null

@@ -229,6 +229,7 @@ Describe "install-codex.ps1 managed mode skills" {
             "run-analysis",
             "run-ux",
             "run-committee",
+            "agy-exec",
             "artgen-scaffold",
             "decide",
             "devtools-ux-audit",
@@ -256,21 +257,34 @@ Describe "install-codex.ps1 managed mode skills" {
             Test-Path -LiteralPath (Join-Path $userSkillsRoot "$skillName/.agents-pipeline-skill.json") -PathType Leaf |
                 Should -BeTrue
         }
+        foreach ($skillName in @("agy-exec", "opencode-exec")) {
+            Test-Path -LiteralPath (Join-Path $userSkillsRoot "$skillName/references/auto-models.md") -PathType Leaf |
+                Should -BeTrue
+        }
+        $installedNames = Get-ChildItem -LiteralPath $userSkillsRoot -Directory | Select-Object -ExpandProperty Name
+        (($installedNames | Sort-Object) -join ',') | Should -BeExactly (($managedSkillNames | Sort-Object) -join ',')
         Test-Path -LiteralPath (Join-Path $userSkillsRoot "run-goal") |
             Should -BeFalse
         $output | Should -Match '\$run-adaptive'
         $output | Should -Match '\$run-pipeline <task>'
+        $output | Should -Match '\$agy-exec'
+        $output | Should -Match '\$opencode-exec'
         $output | Should -Match 'compatibility aliases'
     }
 
-    It "upgrades a pre-Decide manifest without changing existing configuration" {
-        $targetPath = Join-Path $TestDrive "upgrade-codex-home"
-        $userSkillsRoot = Join-Path $TestDrive "upgrade-user-skills"
+    It "upgrades a <Catalog> manifest without changing existing configuration" -TestCases @(
+        @{ Catalog = "pre-Decide"; MissingSkills = @("agy-exec", "decide", "opencode-exec") }
+        @{ Catalog = "pre-OpenCode"; MissingSkills = @("agy-exec", "opencode-exec") }
+        @{ Catalog = "v0.49.1"; MissingSkills = @("agy-exec") }
+    ) {
+        param($Catalog, $MissingSkills)
+
+        $targetPath = Join-Path $TestDrive "upgrade-codex-home-$Catalog"
+        $userSkillsRoot = Join-Path $TestDrive "upgrade-user-skills-$Catalog"
         & $scriptPath -Target $targetPath -UserSkillsRoot $userSkillsRoot -NoBackup | Out-Null
         $LASTEXITCODE | Should -Be 0
         $manifestPath = Join-Path $targetPath ".agents-pipeline-codex-manifest.json"
         $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-        $missingSkills = @("decide", "opencode-exec")
         $manifest.managed_skill_names = @($manifest.managed_skill_names | Where-Object { $_ -notin $missingSkills })
         $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding utf8
         foreach ($skillName in $missingSkills) {
@@ -422,7 +436,7 @@ Describe "install-codex.ps1 workspace profile overlay" {
             @(Get-ChildItem -LiteralPath $userSkillsRoot -Directory -Filter "run-*").Count |
                 Should -Be 11
             @(Get-ChildItem -LiteralPath $userSkillsRoot -Directory | Where-Object { -not $_.Name.StartsWith(".") }).Count |
-                Should -Be 18
+                Should -Be 19
 
             & $profileTool clear -Runtime codex -Scope workspace -Workspace $workspace | Out-Null
             $LASTEXITCODE | Should -Be 0

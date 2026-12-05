@@ -29,6 +29,28 @@ own runtime contracts.
    results, and any blockers. The handoff does not authorize another agent
    launch, commit, or push.
 
+## Select a model
+
+- An explicit model or effort takes precedence over model auto. Pass an
+  explicit `provider/model` with `--model`, preserving any requested `#variant`.
+  Apply a separately requested effort through the matching variant for the
+  selected model. For an effort-only request, identify the model the target
+  workspace and selected agent would use, then apply that model's variant. If
+  the model or matching variant cannot be identified, or an explicit variant
+  conflicts with the requested effort, report the blocker and stop.
+- When the user opts into model auto without an explicit model or effort,
+  assess task complexity at the caller and follow [the OpenCode routing
+  examples](references/auto-models.md). Use the target workspace's existing
+  provider and check the exact model ID with `opencode models` there. Check
+  any proposed variant against the target's model metadata when available.
+  Report an unavailable selector and stop. If the variant is unlisted
+  because metadata is unavailable, report that it is unverified and let
+  OpenCode validate the exact selector at launch. Stop if it rejects the
+  selector. Keep the chosen provider, tier, and variant throughout.
+- With neither an explicit selection nor model auto, omit `--model` to use
+  OpenCode's settings. Tell the user which selector will be used or that the
+  CLI settings apply. Explain the choice for model auto.
+
 ## Launch
 
 Set the shell tool's working directory to the target workspace. Pass the
@@ -43,14 +65,16 @@ opencode run --agent build --format json 'Task: replace this example with the bo
 
 Use `build` for implementation and `plan` for analysis. `plan` is an agent
 selection, so a required read-only boundary still needs read-only permissions.
-Use an alternate primary-capable agent or `--model provider/model#variant` only
-if the user selects it. Keep the normal permission flow; never use `--auto` or
-change settings to make the launch succeed.
+Use an alternate primary-capable agent only if the user requests it. Model
+auto is a caller-side selection. Keep the normal permission flow and leave
+the CLI's `--auto` approval override unset.
 
 ## Verify and report
 
-- Observe the process to completion. Check its exit status, JSON output, and
-  final response. Report the OpenCode session ID when it is available.
+- Observe the process to completion. Check its exit status, JSON status or
+  error events, final response, and stderr. Report the OpenCode session ID when
+  it is available. Distinguish a requested selector from the model or variant
+  observed in runtime metadata.
 - At the caller, inspect the changes against the allowed scope (use Git status
   and diff in a Git workspace) and verify the acceptance checks. A successful
   CLI exit or a completion claim alone does not prove the task passed.

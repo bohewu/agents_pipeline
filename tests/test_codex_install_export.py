@@ -722,6 +722,11 @@ class CodexInstallExportTest(unittest.TestCase):
             'bash "${BUNDLE_DIR}/scripts/install-codex.sh"',
             workflow,
         )
+        self.assertIn('--user-skills-root "${install_tmp}/skills" --no-backup', workflow)
+        for name in ("agy-exec", "opencode-exec"):
+            for file_name in ("SKILL.md", "agents/openai.yaml", "references/auto-models.md"):
+                for base in ("${BUNDLE_DIR}", "${install_tmp}"):
+                    self.assertIn(f'test -f "{base}/skills/{name}/{file_name}"', workflow)
 
     def test_codex_installers_use_neutral_asset_layout(self) -> None:
         install_sh = INSTALL_SH_PATH.read_text(encoding="utf-8")
@@ -856,6 +861,11 @@ class CodexInstallExportTest(unittest.TestCase):
             "ui-communication-designer", "ui-ux-workflow",
         ))
         pre_opencode_exec_names = sorted(pre_decide_names + ["decide"])
+        v0_49_1_names = sorted(pre_opencode_exec_names + ["opencode-exec"])
+        current_names = sorted(v0_49_1_names + ["agy-exec"])
+        shipped_catalogs = (
+            current_names, v0_49_1_names, pre_opencode_exec_names, pre_decide_names,
+        )
         with tempfile.TemporaryDirectory() as temp_dir_name:
             target = Path(temp_dir_name) / ".codex"
             manifest_path = target / INSTALL_MODULE.MANIFEST_FILENAME
@@ -866,11 +876,8 @@ class CodexInstallExportTest(unittest.TestCase):
                 target_dir=target, user_skills_root=Path(temp_dir_name) / "skills",
             )
             payload = json.loads(manifest_path.read_text(encoding="utf-8"))
-            for names in (
-                sorted(INSTALL_MODULE.MANAGED_SKILL_NAMES),
-                pre_opencode_exec_names,
-                pre_decide_names,
-            ):
+            self.assertEqual(payload["managed_skill_names"], current_names)
+            for names in shipped_catalogs:
                 with self.subTest(accepted=names):
                     payload["managed_skill_names"] = names
                     manifest_path.write_text(json.dumps(payload), encoding="utf-8")
@@ -881,10 +888,11 @@ class CodexInstallExportTest(unittest.TestCase):
             for names in (
                 pre_decide_names[:-1],
                 sorted(pre_decide_names + ["opencode-exec"]),
-                sorted(pre_decide_names + ["unknown-skill"]),
+                sorted(pre_opencode_exec_names + ["agy-exec"]),
                 sorted(pre_decide_names + ["../outside"]),
                 sorted(pre_decide_names + ["decide", "decide"]),
                 list(reversed(pre_decide_names)),
+                *(sorted(names[:-1] + ["unknown-skill"]) for names in shipped_catalogs),
             ):
                 with self.subTest(rejected=names):
                     payload["managed_skill_names"] = names
