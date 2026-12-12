@@ -142,9 +142,11 @@ class AgentModelProfilesTest(unittest.TestCase):
                     expected,
                 )
                 if name == "premium":
-                    self.assertEqual(settings["analysis-complexity"], "openai/gpt-6.2-astra#high")
+                    self.assertEqual(settings["analysis-complexity"], "openai/gpt-6.3-astra#high")
                 plain = RESOLVER.resolve_agent_model_settings(list(profile.models), profile, standard)
                 self.assertEqual(plain["executor"], "openai/gpt-6.2-sol")
+                self.assertEqual(plain["reviewer"], "openai/gpt-6.3-astra")
+                self.assertEqual(settings["reviewer"], "openai/gpt-6.3-astra#high")
 
     def test_active_openai_binds_existing_profile_tiers_to_gpt6(self) -> None:
         profiles_dir = REPO_ROOT / "tools" / "agent-profiles"
@@ -153,8 +155,8 @@ class AgentModelProfilesTest(unittest.TestCase):
         )
         expected = {
             "frugal": ("standard", "gpt-6.2-sol"),
-            "balanced": ("strong", "gpt-6.2-astra"),
-            "premium": ("strong", "gpt-6.2-astra"),
+            "balanced": ("strong", "gpt-6.3-astra"),
+            "premium": ("strong", "gpt-6.3-astra"),
         }
         for name, (debugger_tier, debugger_model) in expected.items():
             with self.subTest(profile=name):
@@ -165,13 +167,13 @@ class AgentModelProfilesTest(unittest.TestCase):
                 )
                 self.assertEqual(configurations["debugger"]["role_binding"]["model_tier"], debugger_tier)
                 self.assertEqual(configurations["debugger"]["role_binding"]["model"], debugger_model)
-                self.assertEqual(configurations["executor-strong"]["role_binding"]["model"], "gpt-6.2-astra")
+                self.assertEqual(configurations["executor-strong"]["role_binding"]["model"], "gpt-6.3-astra")
                 self.assertEqual(configurations["executor"]["role_binding"]["model"], "gpt-6.2-sol")
                 self.assertEqual(configurations["peon"]["role_binding"]["model"], "gpt-6-luna")
-                self.assertEqual(configurations["reviewer"]["role_binding"]["model"], "gpt-6.2-astra")
+                self.assertEqual(configurations["reviewer"]["role_binding"]["model"], "gpt-6.3-astra")
                 self.assertEqual(configurations["reviewer"]["reasoning_projection"]["id"], "openai-gpt6-v1")
-                self.assertEqual(configurations["reviewer"]["model_set"]["version"], "6")
-                self.assertEqual(configurations["reviewer"]["reasoning_projection"]["version"], "3")
+                self.assertEqual(configurations["reviewer"]["model_set"]["version"], "7")
+                self.assertEqual(configurations["reviewer"]["reasoning_projection"]["version"], "4")
 
     def test_builtin_recovery_ceiling_mappings(self) -> None:
         profiles_dir = REPO_ROOT / "tools" / "agent-profiles"
@@ -189,7 +191,7 @@ class AgentModelProfilesTest(unittest.TestCase):
         registry = json.loads((REPO_ROOT / "protocols/reasoning-projections.json").read_text(encoding="utf-8"))
         self.assertEqual([p["id"] for p in registry["projections"]], ["openai-gpt6-v1"])
         projection = registry["projections"][0]
-        self.assertEqual(projection["version"], "3")
+        self.assertEqual(projection["version"], "4")
         self.assertEqual(projection["policy_version"], "3")
         self.assertEqual(projection["recovery_strategy"]["id"], "lsa-qualified-execution-v2")
         self.assertEqual(projection["recovery_strategy"]["next_efforts"], {"medium": "high", "high": "max", "max": None})
@@ -198,12 +200,16 @@ class AgentModelProfilesTest(unittest.TestCase):
         RESOLVER.validate_model_set_projection(model_set)
         self.assertEqual(projection["model_sets"], [RESOLVER.model_mapping_snapshot(model_set)])
 
-    def test_sol62_mapping_preserves_effort_and_recovery_policy(self) -> None:
+    def test_astra63_mapping_preserves_effort_and_recovery_policy(self) -> None:
         current = json.loads((REPO_ROOT / "protocols/reasoning-projections.json").read_text(encoding="utf-8"))["projections"][0]
         retired = json.loads((REPO_ROOT / "tests/fixtures/retired-reasoning-projections.json").read_text(encoding="utf-8"))
-        previous = next(p for p in retired["projections"] if p["id"] == "openai-gpt6-v1")
-        self.assertEqual(previous["version"], "1")
-        self.assertEqual(previous["model_sets"][0]["version"], "4")
+        previous = next(p for p in retired["projections"] if p["id"] == "openai-gpt6-v1" and p["version"] == "3")
+        self.assertEqual(previous["model_sets"][0]["version"], "6")
+        self.assertEqual(previous["model_sets"][0]["tiers"]["strong"], "gpt-6.2-astra")
+        self.assertEqual(
+            current["model_sets"][0]["tiers"],
+            {**previous["model_sets"][0]["tiers"], "strong": "gpt-6.3-astra"},
+        )
         self.assertEqual(previous["digest"], RESOLVER._sha256_digest({k: v for k, v in previous.items() if k != "digest"}))
         identity_keys = {"version", "digest", "model_sets"}
         self.assertEqual(
@@ -260,7 +266,7 @@ class AgentModelProfilesTest(unittest.TestCase):
             self.assertEqual(
                 settings,
                 {
-                    "reviewer": {"model": "gpt-6.2-astra", "model_provider": "openai"},
+                    "reviewer": {"model": "gpt-6.3-astra", "model_provider": "openai"},
                     "executor": {"model": "gpt-6.2-sol", "model_provider": "openai"},
                 },
             )

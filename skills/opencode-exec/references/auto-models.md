@@ -8,7 +8,7 @@ task involves.
 |---|---|
 | Simple, well-specified change with a direct check | `openai/gpt-6-luna#high` |
 | Typical implementation or debugging with meaningful trade-offs | `openai/gpt-6.2-sol#medium` |
-| Deep or long-horizon work involving multiple components, difficult invariants, or significant design decisions | `openai/gpt-6.2-astra#high` |
+| Deep or long-horizon work involving multiple components, difficult invariants, or significant design decisions | `openai/gpt-6.3-astra#high` |
 
 OpenAI positions Luna for small, repeatable tasks, Sol for everyday work, and
 Astra for demanding engineering or analysis. [OpenAI model selection](https://developers.openai.com/api/docs/guides/model-selection)

@@ -1674,46 +1674,38 @@ test("active projection calibrates Astra review and rejects retired configuratio
   }), /model set|digest|binding/i);
 });
 
-test("Sol 6.2 accepts only the new identity and rejects old or mixed bindings", () => {
+test("Astra 6.3 accepts only the new identity and rejects old or mixed bindings", () => {
   const current = versionedConfiguration({
-    projectionId: "openai-gpt6-v1", modelSetId: "openai", role: "executor", modelTier: "standard"
+    projectionId: "openai-gpt6-v1", modelSetId: "openai", role: "reviewer", modelTier: "strong"
   });
-  assert.equal(current.role_binding.model, "gpt-6.2-sol");
-  assert.equal(current.model_set.version, "6");
-  assert.equal(current.reasoning_projection.version, "3");
+  assert.equal(current.role_binding.model, "gpt-6.3-astra");
+  assert.equal(current.model_set.version, "7");
+  assert.equal(current.reasoning_projection.version, "4");
   const input = {
-    role: "executor", mode: "adaptive", task_intent: "execute", selector_available: true,
+    role: "reviewer", mode: "adaptive", task_intent: "review", selector_available: true,
     resolved_configuration: current
   };
-  assert.equal(resolveReasoning(input).dispatch_effort, "medium");
+  assert.equal(resolveReasoning(input).dispatch_effort, "high");
   const registry = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/retired-reasoning-projections.json"), "utf8"));
-  const previous = registry.projections.find((entry) => entry.id === "openai-gpt6-v1");
-  const mapping = previous.model_sets[0];
-  const old = structuredClone(current);
-  old.model_set = { id: mapping.id, version: mapping.version, mapping_digest: mapping.mapping_digest };
-  old.reasoning_projection = {
-    id: previous.id, version: previous.version, policy_version: previous.policy_version, digest: previous.digest
-  };
-  old.role_binding.model = mapping.tiers.standard;
-  old.role_binding.mapping_digest = mapping.mapping_digest;
-  const former = registry.projections.find((entry) => entry.id === "openai-gpt6-v1" && entry.version === "2");
-  assert.ok(former, "the retired openai@5 projection must remain in test fixtures");
-  const formerMapping = former.model_sets[0];
-  const retiredV5 = structuredClone(current);
-  retiredV5.model_set = { id: formerMapping.id, version: formerMapping.version, mapping_digest: formerMapping.mapping_digest };
-  retiredV5.reasoning_projection = {
-    id: former.id, version: former.version, policy_version: former.policy_version, digest: former.digest
-  };
-  retiredV5.role_binding.model = formerMapping.tiers.standard;
-  retiredV5.role_binding.mapping_digest = formerMapping.mapping_digest;
-  const oldModel = structuredClone(current);
-  oldModel.role_binding.model = "gpt-6-sol";
-  const oldProjection = structuredClone(current);
-  oldProjection.reasoning_projection = old.reasoning_projection;
-  const oldMapping = structuredClone(current);
-  oldMapping.model_set.version = "4";
-  for (const configuration of [retiredV5, old, oldModel, oldProjection, oldMapping]) {
-    assert.throws(() => resolveReasoning({ ...input, resolved_configuration: configuration }), /unknown reasoning projection|projection metadata|model set|role binding|digest/i);
+  const retired = registry.projections.filter((entry) => entry.id === current.reasoning_projection.id);
+  assert.deepEqual(retired.map((entry) => entry.model_sets[0].version).sort(), ["4", "5", "6"]);
+  for (const previous of retired) {
+    const mapping = previous.model_sets[0];
+    const old = structuredClone(current);
+    old.model_set = { id: mapping.id, version: mapping.version, mapping_digest: mapping.mapping_digest };
+    old.reasoning_projection = {
+      id: previous.id, version: previous.version, policy_version: previous.policy_version, digest: previous.digest
+    };
+    old.role_binding.model = mapping.tiers.strong;
+    old.role_binding.mapping_digest = mapping.mapping_digest;
+    for (const configuration of [
+      old,
+      { ...current, role_binding: { ...current.role_binding, model: mapping.tiers.strong } },
+      { ...current, reasoning_projection: old.reasoning_projection },
+      { ...current, model_set: { ...current.model_set, version: mapping.version } }
+    ]) {
+      assert.throws(() => resolveReasoning({ ...input, resolved_configuration: configuration }), /unknown reasoning projection|projection metadata|model set|role binding|digest/i);
+    }
   }
 });
 

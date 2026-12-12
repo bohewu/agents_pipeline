@@ -2,11 +2,15 @@
 
 This document records the repository's current operating recommendation for GPT-6 on Codex and the evidence required before changing model routing. It is guidance for operators and maintainers, not a new runtime policy. The canonical child mappings remain the versioned model set and reasoning projection under `runtimes/codex/model-sets/` and `protocols/reasoning-projections.json`.
 
-## GPT-6.2 catalog update (2026-11-18)
+## GPT-6.3 Astra catalog update (2026-12-12)
 
-OpenAI's [November 17, 2026 API changelog](https://developers.openai.com/api/docs/changelog) lists the model IDs `gpt-6.2-sol` and `gpt-6.2-astra`. The active Codex catalog is `openai@6` with the `openai-gpt6-v1@3` immutable reasoning projection. Mini remains GPT-6 Luna, standard becomes GPT-6.2 Sol, and strong becomes GPT-6.2 Astra; role tiers, effort matrix, reviewer requirements, and qualified LSA v2 recovery are unchanged.
+The `openai@7` catalog and `openai-gpt6-v1@4` projection change the strong binding to [`gpt-6.3-astra`](https://developers.openai.com/api/docs/models/gpt-6.3-astra). Mini stays on GPT-6 Luna and standard stays on GPT-6.2 Sol. The role tiers, effort matrix, reviewer requirements, and qualified LSA v2 recovery rules are unchanged. Managed children continue to use fixed efforts through `max`. Persistent mode and Ultra remain outside this contract.
 
-Previous `openai@5` / `openai-gpt6-v1@2` overlays are retired for new dispatch. Source updates and tests do not install a global support tree or refresh other workspaces. After a separately authorized support installation, explicitly refresh each selected workspace preserving its existing profile, then start a new session/run. Verify model entitlement and inspect an actual matching child role/model/effective-effort trace: a catalog listing alone is not proof of a live invocation or improved performance.
+The source update leaves installed profiles in place. After installing the new support bundle, `status` reports complete `openai@6` / `openai-gpt6-v1@3` overlays as pinned and retired. [Refresh each chosen workspace](runtime-agent-model-profiles.md#versioned-codex-model-sets) with its existing profile and start a new session. Verify the actual child role, model, and effective effort in a matching trace before relying on the new binding.
+
+## GPT-6.2 catalog update (historical, 2026-11-18)
+
+The `openai@6` catalog and `openai-gpt6-v1@3` projection introduced `gpt-6.2-sol` and `gpt-6.2-astra` for standard and strong roles. That release retired `openai@5` / `openai-gpt6-v1@2` overlays.
 
 ## Sol 6.1 catalog update (historical, 2026-09-30)
 
@@ -18,7 +22,7 @@ Preserve the repository's explicit Sol `medium` routine/deliberative and `high` 
 
 ## Current baseline
 
-Codex CLI 0.156.1 or newer remains the documented GPT-6 workflow recommendation; Codex 0.145.0 remains the historical managed multi-agent V2 feature minimum. Neither version alone proves GPT-6.2 availability: verify the model and effort selector in the actual serving runtime.
+For [ChatGPT sign-in](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex), use Codex CLI 0.177.1 or newer for GPT-6.3 Astra. Codex 0.145.0 remains the historical managed multi-agent V2 feature minimum. Verify the model and effort selector in the runtime serving the session.
 
 For long-lived orchestration, start the current/main Codex session on:
 
@@ -28,13 +32,13 @@ For long-lived orchestration, start the current/main Codex session on:
 
 This is an operator recommendation, not a workspace-profile setting. The reasoning policy applies only to child dispatches and never changes the already-running current/main model or effort. Fast mode may be useful when latency matters, but it consumes more Codex credits than Standard and is not the default for cost-sensitive orchestration.
 
-For child routing, use the current `openai@6` mapping unless the operator explicitly selects another supported profile:
+All named Codex profiles use the same `openai@7` tier mapping.
 
 | Neutral tier | OpenAI model |
 |---|---|
 | mini | GPT-6 Luna |
 | standard | GPT-6.2 Sol |
-| strong | GPT-6.2 Astra |
+| strong | GPT-6.3 Astra |
 
 `balanced` remains the normal starting workspace profile for general repository work. This document does not modify `balanced`, the GPT-6 reasoning projection, reviewer requirements, initial strong routing, or capability recovery.
 
@@ -69,8 +73,8 @@ The goal is not to minimize strong-model calls at any cost. The goal is to minim
 ### Phase 1: operational baseline
 
 1. Use Sol/medium on Standard speed as the normal current/main orchestration starting point.
-2. Keep the current `openai@6`, `openai-gpt6-v1@3`, and the selected workspace profile unchanged during measurements.
-3. Use Codex CLI 0.156.1 or newer for current GPT-6 routing measurements.
+2. Keep the current `openai@7`, `openai-gpt6-v1@4`, and the selected workspace profile unchanged during measurements.
+3. Use Codex CLI 0.177.1 or newer for GPT-6.3 Astra routing measurements.
 4. Before managed dispatch in each checkout or worktree, verify workspace profile status, health, trust eligibility, catalog state, and saved bindings.
 5. After a Codex upgrade, verify the runtime actually serving the session and run one representative managed child trace. Spawn success alone does not prove role/model/effort selection.
 6. Keep Ultra outside the current effort ordering. Ultra changes delegation behavior and is not treated as a simple effort level above `max` under this repository's leaf-worker architecture.

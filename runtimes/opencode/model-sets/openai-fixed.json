@@ -5,7 +5,7 @@
   "tiers": {
     "mini": "openai/gpt-6-luna#high",
     "standard": "openai/gpt-6.2-sol#medium",
-    "strong": "openai/gpt-6.2-astra#high"
+    "strong": "openai/gpt-6.3-astra#high"
   },
   "role_variants": {
     "balanced": {

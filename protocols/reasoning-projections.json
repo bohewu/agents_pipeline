@@ -4,9 +4,9 @@
   "projections": [
     {
       "id": "openai-gpt6-v1",
-      "version": "3",
+      "version": "4",
       "policy_version": "3",
-      "digest": "sha256:13a147b42cb713bd2efecc4a01df7bccd12140bd17afcc43a10d55a619486af9",
+      "digest": "sha256:dbc2cc28e41679b84f74ae37c55f75c47b7a1c15c8a6f53ba14ab2764d3cc5e0",
       "effort_order": [
         "low",
         "medium",
@@ -63,14 +63,14 @@
       "model_sets": [
         {
           "id": "openai",
-          "version": "6",
+          "version": "7",
           "tiers": {
             "mini": "gpt-6-luna",
             "standard": "gpt-6.2-sol",
-            "strong": "gpt-6.2-astra"
+            "strong": "gpt-6.3-astra"
           },
           "role_overrides": {},
-          "mapping_digest": "sha256:178d913ca5473f3093eca7a9a005f4a5c6f04be248872455987d7e5d763ec326"
+          "mapping_digest": "sha256:9125dcae387883b3a375151aa1cd26a66d47a08f32a65d5c800725880714893b"
         }
       ],
       "recovery_strategy": {

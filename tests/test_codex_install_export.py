@@ -1688,9 +1688,10 @@ class CodexInstallExportTest(unittest.TestCase):
                     / "openai.json"
                 ).read_text(encoding="utf-8")
             )
-            self.assertEqual(installed_lsa_catalog["version"], "6")
-            self.assertEqual(installed_lsa_catalog["reasoning_projection"]["version"], "3")
+            self.assertEqual(installed_lsa_catalog["version"], "7")
+            self.assertEqual(installed_lsa_catalog["reasoning_projection"]["version"], "4")
             self.assertEqual(installed_lsa_catalog["tiers"]["standard"]["model"], "gpt-6.2-sol")
+            self.assertEqual(installed_lsa_catalog["tiers"]["strong"]["model"], "gpt-6.3-astra")
             self.assertEqual(
                 sorted(path.name for path in (support_root / "runtimes/codex/model-sets").glob("*.json")),
                 ["openai.json"],

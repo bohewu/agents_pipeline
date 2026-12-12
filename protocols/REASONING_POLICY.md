@@ -208,17 +208,16 @@ semantics; they never infer a projection from a model name.
 
 | Projection | Applicable binding | Routine | Deliberative | Deep | Assurance |
 |---|---|---|---|---|---|
-| `openai-gpt6-v1` | GPT-6 Luna mini / GPT-6.2 Sol standard / GPT-6.2 Astra strong | `high` / `medium` / `low` | `xhigh` / `medium` / `low` | conflict / `high` / `high` | strong `max`, strict |
+| `openai-gpt6-v1` | GPT-6 Luna mini / GPT-6.2 Sol standard / GPT-6.3 Astra strong | `high` / `medium` / `low` | `xhigh` / `medium` / `low` | conflict / `high` / `high` | strong `max`, strict |
 
-The active identity is `openai@6` / `openai-gpt6-v1@3`. Revision 3 changes
-only the standard and strong model bindings to GPT-6.2 Sol and Astra and their
-immutable identity/digests; the Luna tier, effort matrix, reviewer calibration,
-and qualified LSA v2 recovery strategy remain unchanged. The prior `openai@5` /
-`openai-gpt6-v1@2` and earlier `openai@4` / `openai-gpt6-v1@1` identities
-require an explicit workspace refresh after an approved support update, never
-an in-place resume.
+The active identity is `openai@7` / `openai-gpt6-v1@4`. Revision 4 changes
+the strong binding to GPT-6.3 Astra and updates both digests. Policy version 3
+retains the same effort matrix, reviewer calibration, and qualified LSA v2
+recovery strategy. After an approved support update, workspaces using
+`openai@6` / `openai-gpt6-v1@3` or earlier identities require an explicit
+profile refresh and a new run.
 
-Only v3 projection decisions accept `low`. They carry the selected
+Only policy-v3 projection decisions accept `low`. They carry the selected
 `reasoning_projection` and model-set identity. Callers with no saved
 configuration retain the base policy-v2 behavior; retired configurations do
 not resolve through the active registry. The normal `openai-gpt6-v1` path
@@ -710,7 +709,7 @@ remain visible under all three preferences. When a selection line is required,
 print one compact adjacent line before the result summary:
 
 ```text
-reviewer · model=gpt-6.2-astra (verified) · effort=high (effective)
+reviewer · model=gpt-6.3-astra (verified) · effort=high (effective)
 ```
 
 Use the registered role name. Show `(verified)` only when `model_matches = true`;

@@ -35,7 +35,7 @@ Tier 2 is intentionally bounded: the adapters preserve useful prompt behavior an
 - Codex installs mirror the marker-owned neutral support tree under `.codex/agents-pipeline`, including the scripts and runtime catalogs needed to run the installed profile manager.
 - Status/checkpoint writing is a portable Node CLI instead of a runtime plugin.
 - A runtime-neutral profile manager provides interactive or scripted `set`/`status`/`clear`/`list` flows. Runtime assets and model-free Codex roles are installed globally once; Codex workspace profiles materialize only profile-specific role TOML plus a managed config block and manifest, without copying skills, scripts, protocols, or the support tree.
-- Codex named workspace profiles use the sole built-in `openai@6` catalog and `openai-gpt6-v1@3` projection: GPT-6 Luna / GPT-6.2 Sol / GPT-6.2 Astra map to mini/standard/strong. The workspace manifest pins that identity for status and resume checks; retired configurations require explicit refresh.
+- Codex named workspace profiles use the sole built-in `openai@7` catalog and `openai-gpt6-v1@4` projection. The mini, standard, and strong tiers use GPT-6 Luna, GPT-6.2 Sol, and GPT-6.3 Astra respectively. Workspace manifests pin that identity for status and resume checks. Refresh retired profiles explicitly.
 - OpenCode V2 uses one global leaf-agent export and project-local model overlays.
 - Claude Code and Copilot remain inexpensive Tier 2 adapters; Codex remains the only first-class runtime.
 
@@ -74,18 +74,18 @@ The managed version pins below follow this checkout's `VERSION`. Preparing a sou
 
 ### Codex (recommended)
 
-Requires Codex CLI 0.145.0 or newer for managed multi-agent V2 dispatch and per-child reasoning-effort selection. For current GPT-6 Sol/Luna operation and routing evaluation, use Codex CLI 0.156.1 or newer as the recommended baseline; this does not replace the older minimum for the repository's core V2 feature contract.
+Requires Codex CLI 0.145.0 or newer for managed multi-agent V2 dispatch and per-child reasoning-effort selection. When signing in with ChatGPT, [GPT-6.3 Astra requires Codex CLI 0.177.1 or newer](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex).
 
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.50.1"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
+$tag = "v0.51.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.50.1" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
+tag="v0.51.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
 ```
 
 ### Claude Code (best effort)
@@ -93,13 +93,13 @@ tag="v0.50.1" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubu
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.50.1"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
+$tag = "v0.51.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.50.1" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
+tag="v0.51.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
 ```
 
 ### GitHub Copilot (best effort)
@@ -107,16 +107,16 @@ tag="v0.50.1" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.github
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.50.1"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
+$tag = "v0.51.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.50.1" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
+tag="v0.51.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
 ```
 
-Release invariant: `VERSION=0.50.1` must release as `v0.50.1`.
+Release invariant: `VERSION=0.51.0` must release as `v0.51.0`.
 
 <!-- END current-release -->
 
@@ -290,6 +290,8 @@ The installer registers the subagent definitions globally once. The profile writ
 | `balanced` | 9 | 14 | 4 | 10 |
 | `premium` | 9 | 10 | 3 | 15 |
 
+Both built-in OpenCode catalogs use GPT-6.3 Astra for strong roles. To update an existing workspace after upgrading, rerun `set` with its current profile and model set.
+
 All counts are for `openai-fixed`. Use `openai` to let each model use its default variant, or [configure a custom model set](docs/developer-install.md#opencode-v2-workspace-profiles) for another provider. To remove the generated workspace settings, run `python3 tools/agent-profile.py clear --runtime opencode --workspace /path/to/project`.
 
 OpenCode V2 support covers leaf-role routing. The formal `$run-*` workflows, adaptive effort, Codex child traces, and capability recovery remain on Codex.
@@ -361,7 +363,7 @@ For explicit `$run-*` entry from ChatGPT Web, use the [copy-ready ChatGPT Web / 
 
 ## Modes
 
-The primary Codex entry points are formal skills installed globally under `~/.agents/skills/`. Manifest-backed mode skills adopt the globally installed orchestrator workflow in the current/main agent and never manually load a raw repository role. `$run-adaptive` is a thin skill-only router that selects and adopts the installed Simple, Flow, or Pipeline definition; it does not create an Adaptive role. Every invocation checks current-workspace profile status: a normal unconfigured workspace uses model-free global roles that inherit the parent session, while unverifiable status, orphaned managed config, or non-`ok` file health stops before dispatch. Rerun workspace `set` to repair it or `clear` to return to model-free global roles. A healthy but ineligible profile warns and uses global routing. For a healthy eligible current profile, every run entry retains each role's exact saved `resolved_configuration` from `openai@6` and `openai-gpt6-v1@3`, including configuration identity, version, and digest, and passes that same envelope to the formal shared resolver and trace expectations. The resolver selects effort only, so normal dispatch does not route a raw model. Invoking a skill does not spawn the same-named orchestrator merely to enter the workflow.
+The primary Codex entry points are formal skills installed globally under `~/.agents/skills/`. Manifest-backed mode skills adopt the globally installed orchestrator workflow in the current/main agent and never manually load a raw repository role. `$run-adaptive` is a thin skill-only router that selects and adopts the installed Simple, Flow, or Pipeline definition; it does not create an Adaptive role. Every invocation checks current-workspace profile status: a normal unconfigured workspace uses model-free global roles that inherit the parent session, while unverifiable status, orphaned managed config, or non-`ok` file health stops before dispatch. Rerun workspace `set` to repair it or `clear` to return to model-free global roles. A healthy but ineligible profile warns and uses global routing. For a healthy eligible current profile, every run entry retains each role's exact saved `resolved_configuration` from `openai@7` and `openai-gpt6-v1@4`, including configuration identity, version, and digest, and passes that same envelope to the formal shared resolver and trace expectations. The resolver selects effort only, so normal dispatch does not route a raw model. Invoking a skill does not spawn the same-named orchestrator merely to enter the workflow.
 
 | Primary skill | Compatibility alias | Typical use |
 |---|---|---|

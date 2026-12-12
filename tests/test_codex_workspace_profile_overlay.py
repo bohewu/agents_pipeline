@@ -354,7 +354,7 @@ class CodexWorkspaceProfileOverlayTests(unittest.TestCase):
             shutil.rmtree(cache_root)
 
             set_result = self.run_profile(wrapper, "set", workspace, env=env)
-            self.assertIn("Reviewer model: gpt-6.2-astra", set_result.stdout)
+            self.assertIn("Reviewer model: gpt-6.3-astra", set_result.stdout)
             self.assertFalse(cache_root.exists())
             self.assertEqual(
                 global_role_hashes,
@@ -378,7 +378,7 @@ class CodexWorkspaceProfileOverlayTests(unittest.TestCase):
             expected_balanced_models = {
                 "peon": "gpt-6-luna",
                 "generalist": "gpt-6.2-sol",
-                "reviewer": "gpt-6.2-astra",
+                "reviewer": "gpt-6.3-astra",
             }
             for role_name, expected_model in expected_balanced_models.items():
                 with self.subTest(role=role_name):
@@ -455,17 +455,17 @@ class CodexWorkspaceProfileOverlayTests(unittest.TestCase):
             status = self.workspace_status(wrapper, workspace, env=env)
             self.assertEqual(status["health"], "ok")
             self.assertEqual(status["catalog_state"], "current")
-            self.assertEqual(status["configuration_identity"]["model_set"]["version"], "6")
-            self.assertEqual(status["configuration_identity"]["reasoning_projection"]["version"], "3")
+            self.assertEqual(status["configuration_identity"]["model_set"]["version"], "7")
+            self.assertEqual(status["configuration_identity"]["reasoning_projection"]["version"], "4")
             self.assertEqual(status["resolved_configurations"]["executor"]["role_binding"]["model"], "gpt-6.2-sol")
             self.assertEqual(status["configuration_identity"]["reasoning_projection"]["id"], "openai-gpt6-v1")
-            self.assertEqual(status["resolved_configurations"]["reviewer"]["role_binding"]["model"], "gpt-6.2-astra")
+            self.assertEqual(status["resolved_configurations"]["reviewer"]["role_binding"]["model"], "gpt-6.3-astra")
             manifest = workspace / ".codex" / PROJECT_PROFILE_MANIFEST
             before = manifest.read_bytes()
             self.run_profile(wrapper, "set", workspace, env=env)
             self.assertEqual(manifest.read_bytes(), before)
             recovery = json.loads(self.resolve_recovery(wrapper, workspace, env=env).stdout)
-            self.assertEqual(recovery["resolved_configuration"]["role_binding"]["model"], "gpt-6.2-astra")
+            self.assertEqual(recovery["resolved_configuration"]["role_binding"]["model"], "gpt-6.3-astra")
             rejected = self.run_profile(wrapper, "set", workspace, env=env, model_set="openai-legacy", expected=2)
             self.assertIn("retired", rejected.stderr)
             self.assertEqual(manifest.read_bytes(), before)
@@ -474,6 +474,7 @@ class CodexWorkspaceProfileOverlayTests(unittest.TestCase):
 
     def test_retired_v3_manifests_are_diagnostic_and_require_explicit_refresh(self) -> None:
         for model_set, projection_id, projection_version in (
+            ("openai", "openai-gpt6-v1", "3"),
             ("openai", "openai-gpt6-v1", "2"),
             ("openai", "openai-gpt6-v1", "1"),
             ("openai", "openai-reviewer-v1", "1"),
@@ -507,9 +508,10 @@ class CodexWorkspaceProfileOverlayTests(unittest.TestCase):
                 refreshed = self.workspace_status(wrapper, workspace, env=env)
                 self.assertEqual(refreshed["catalog_state"], "current")
                 self.assertEqual(refreshed["configuration_identity"]["reasoning_projection"]["id"], "openai-gpt6-v1")
-                self.assertEqual(refreshed["configuration_identity"]["model_set"]["version"], "6")
-                self.assertEqual(refreshed["configuration_identity"]["reasoning_projection"]["version"], "3")
+                self.assertEqual(refreshed["configuration_identity"]["model_set"]["version"], "7")
+                self.assertEqual(refreshed["configuration_identity"]["reasoning_projection"]["version"], "4")
                 self.assertEqual(refreshed["resolved_configurations"]["executor"]["role_binding"]["model"], "gpt-6.2-sol")
+                self.assertEqual(refreshed["resolved_configurations"]["reviewer"]["role_binding"]["model"], "gpt-6.3-astra")
                 self.run_profile(wrapper, "clear", workspace, env=env)
                 self.assertEqual(self.workspace_status(wrapper, workspace, env=env)["catalog_state"], "inherit")
 
@@ -597,7 +599,7 @@ class CodexWorkspaceProfileOverlayTests(unittest.TestCase):
                     "mapping_digest": manifest["model_mapping"]["mapping_digest"],
                 },
             )
-            executor.update({"model_tier": "strong", "model": "gpt-6.2-astra"})
+            executor.update({"model_tier": "strong", "model": "gpt-6.3-astra"})
             manifest_path.write_text(
                 json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
             )
@@ -1232,7 +1234,7 @@ class CodexWorkspaceProfileOverlayTests(unittest.TestCase):
                     "base_model_tier": "standard",
                     "requested_model_tier": "strong",
                     "recovery_ceiling_model_tier": "strong",
-                    "model": "gpt-6.2-astra",
+                    "model": "gpt-6.3-astra",
                     "model_provider": "openai",
                 },
             )
@@ -1241,8 +1243,8 @@ class CodexWorkspaceProfileOverlayTests(unittest.TestCase):
                 {
                     "role": "executor",
                     "model_tier": "strong",
-                    "model": "gpt-6.2-astra",
-                    "mapping_digest": "sha256:178d913ca5473f3093eca7a9a005f4a5c6f04be248872455987d7e5d763ec326",
+                    "model": "gpt-6.3-astra",
+                    "mapping_digest": "sha256:9125dcae387883b3a375151aa1cd26a66d47a08f32a65d5c800725880714893b",
                 },
             )
             self.assertEqual(
@@ -1266,7 +1268,7 @@ class CodexWorkspaceProfileOverlayTests(unittest.TestCase):
             self.assertEqual(premium_resolution["profile"], "premium")
             self.assertEqual(premium_resolution["base_model_tier"], "standard")
             self.assertEqual(premium_resolution["requested_model_tier"], "strong")
-            self.assertEqual(premium_resolution["model"], "gpt-6.2-astra")
+            self.assertEqual(premium_resolution["model"], "gpt-6.3-astra")
 
             rejected = self.resolve_recovery(wrapper, frugal, env=env, expected=2)
             self.assertIn("exceeds ceiling tier 'standard'", rejected.stderr)

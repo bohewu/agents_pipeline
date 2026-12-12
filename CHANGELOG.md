@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-12
+
+### Changed
+
+- Codex `openai@7` / `openai-gpt6-v1@4` and both built-in OpenCode V2 catalogs now use GPT-6.3 Astra for strong roles. Mini stays on GPT-6 Luna and standard stays on GPT-6.2 Sol. Role tiers, reasoning efforts, review gates, and recovery rules are unchanged.
+- After installing the new Codex support bundle, explicitly refresh workspaces using the retired `openai@6` / `openai-gpt6-v1@3` configuration and start a new session. For OpenCode, rerun `set` with the existing profile and model set to adopt the new binding.
+
 ## [0.50.1] - 2026-12-05
 
 ### Fixed
