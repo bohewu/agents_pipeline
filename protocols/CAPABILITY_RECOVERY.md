@@ -63,8 +63,13 @@ Profile ceilings are:
 | `frugal` | `standard` | `standard` |
 | `balanced` | `strong` | `strong` |
 | `premium` | `strong` | `strong` |
+| `premium-strong` | `strong` | `strong` |
 
 The ceiling may equal the normal tier. In that case no model uplift exists.
+Under `premium-strong`, ordinary `executor` and `generalist` start at that
+ceiling with workspace-profile provenance and no override. Permitted retries
+use same-model effort recovery within the existing budget. The LSA v2
+standard-to-strong transition cannot apply to a strong start.
 
 ## Default recovery sequence
 

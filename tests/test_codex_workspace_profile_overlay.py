@@ -472,6 +472,38 @@ class CodexWorkspaceProfileOverlayTests(unittest.TestCase):
             self.run_profile(wrapper, "clear", workspace, env=env)
             self.assertFalse(manifest.exists())
 
+    def test_premium_strong_saves_and_exports_ordinary_strong_bindings(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_name:
+            root = Path(temp_name)
+            home = root / "home"
+            workspace = root / "project"
+            env = self.isolated_environment(home)
+            codex_home, wrapper = self.install_global_codex(home, env)
+            self.set_project_trust(codex_home, workspace, "trusted")
+            self.run_profile(wrapper, "set", workspace, env=env, profile="premium-strong")
+            status = self.workspace_status(wrapper, workspace, env=env)
+            self.assertEqual(status["profile"], "premium-strong")
+            self.assertEqual(status["health"], "ok")
+            self.assertEqual(status["profile_eligibility"], "eligible")
+            self.assertEqual(status["catalog_state"], "current")
+            files = self.assert_workspace_local_profile(workspace, codex_home, status)
+            for role in ("executor", "generalist", "art-director", "ui-ux-designer"):
+                with self.subTest(role=role):
+                    saved = status["resolved_configurations"][role]
+                    binding = saved["role_binding"]
+                    self.assertEqual(binding["role"], role)
+                    self.assertEqual(binding["model_tier"], "strong")
+                    self.assertEqual(binding["model"], "gpt-6.3-astra")
+                    self.assertEqual(saved["provenance"], {"source": "workspace_profile", "override": None})
+                    exported = tomllib.loads(files[role].read_text(encoding="utf-8"))
+                    self.assertEqual(exported["name"], role)
+                    self.assertEqual(exported["model"], binding["model"])
+                    self.assertNotIn("model_reasoning_effort", exported)
+            for role in ("executor", "generalist"):
+                with self.subTest(recovery=role):
+                    rejected = self.resolve_recovery(wrapper, workspace, env=env, agent=role, expected=2)
+                    self.assertIn("must be above base tier 'strong'", rejected.stderr)
+
     def test_retired_v3_manifests_are_diagnostic_and_require_explicit_refresh(self) -> None:
         for model_set, projection_id, projection_version in (
             ("openai", "openai-gpt6-v1", "3"),

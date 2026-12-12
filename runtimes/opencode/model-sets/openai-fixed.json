@@ -22,6 +22,12 @@
         "executor": "high",
         "ux-task-flow": "high"
       }
+    },
+    "premium-strong": {
+      "standard": {
+        "committee-qa": "high",
+        "ux-task-flow": "high"
+      }
     }
   }
 }

@@ -250,6 +250,36 @@ test("debugger diagnose dispatch stays fixed deep through the existing lsa v2 pr
   }
 });
 
+test("ordinary strong execution starts directly and retries on the same model", () => {
+  for (const role of ["executor", "generalist"]) {
+    const input = {
+      role, task_intent: "execute", selector_available: true,
+      resolved_configuration: versionedConfiguration({
+        projectionId: "openai-gpt6-v1", modelSetId: "openai", role, modelTier: "strong"
+      })
+    };
+    for (const mode of ["inherit", "shadow"]) {
+      assert.equal(resolveReasoning({ ...input, mode }).dispatch_effort, null, role);
+    }
+    const first = resolveReasoning({ ...input, mode: "adaptive" });
+    assert.equal(first.model_tier, "strong", role);
+    assert.equal(first.dispatch_effort, "low", role);
+    assert.equal(first.recovery_stage, undefined, role);
+    assert.equal(first.recovery_boost, false, role);
+
+    const retry = resolveReasoning({
+      ...input, mode: "adaptive", prior_failure_type: "reasoning_failure",
+      reasoning_class: first.effective_class, prior_effective_class: first.effective_class,
+      prior_observed_effective_effort: "low"
+    });
+    assert.equal(retry.model_tier, "strong", role);
+    assert.equal(retry.effective_class, "deliberative", role);
+    assert.equal(retry.dispatch_effort, "medium", role);
+    assert.equal(retry.recovery_stage, undefined, role);
+    assert.ok(retry.reasons.includes("same_model_effort_increase"), role);
+  }
+});
+
 test("executor-strong stays fixed deep on its native strong binding without capability uplift", () => {
   const resolvedConfiguration = versionedConfiguration({
     projectionId: "openai-gpt6-v1",

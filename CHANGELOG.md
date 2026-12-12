@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-12
+
+### Added
+
+- The opt-in `premium-strong` profile starts `executor`, `generalist`, `art-director`, and `ui-ux-designer` on GPT-6.3 Astra with Codex `openai@7`. All other roles retain their `premium` tiers. The interactive default remains `balanced`.
+- OpenCode V2 `openai-fixed` keeps `committee-qa` and `ux-task-flow` on Sol `#high` when using `premium-strong`.
+
 ## [0.51.0] - 2026-12-12
 
 ### Changed

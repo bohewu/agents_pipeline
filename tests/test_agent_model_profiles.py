@@ -122,6 +122,17 @@ class AgentModelProfilesTest(unittest.TestCase):
             self.assertEqual(balanced.models[role], "strong")
             self.assertEqual(premium.models[role], "strong")
 
+    def test_premium_strong_changes_only_four_premium_role_tiers(self) -> None:
+        profiles_dir = REPO_ROOT / "tools" / "agent-profiles"
+        expected = json.loads((profiles_dir / "premium.json").read_text(encoding="utf-8"))
+        actual = json.loads((profiles_dir / "premium-strong.json").read_text(encoding="utf-8"))
+        expected["name"] = "premium-strong"
+        expected["description"] = actual["description"]
+        for role in ("executor", "generalist", "art-director", "ui-ux-designer"):
+            self.assertEqual(expected["models"][role], "standard")
+            expected["models"][role] = "strong"
+        self.assertEqual(actual, expected)
+
     def test_opencode_fixed_catalog_raises_selected_sol_roles_by_profile(self) -> None:
         profiles_dir = REPO_ROOT / "tools" / "agent-profiles"
         catalog_dir = REPO_ROOT / "runtimes" / "opencode" / "model-sets"
@@ -133,6 +144,7 @@ class AgentModelProfilesTest(unittest.TestCase):
             ("frugal", set()),
             ("balanced", raised | {"analysis-complexity"}),
             ("premium", raised),
+            ("premium-strong", raised - {"executor"}),
         ):
             with self.subTest(profile=name):
                 profile = RESOLVER.load_profile(name, profiles_dir, "opencode")
@@ -141,10 +153,14 @@ class AgentModelProfilesTest(unittest.TestCase):
                     {role for role, model in settings.items() if model == "openai/gpt-6.2-sol#high"},
                     expected,
                 )
-                if name == "premium":
+                if name in ("premium", "premium-strong"):
                     self.assertEqual(settings["analysis-complexity"], "openai/gpt-6.3-astra#high")
                 plain = RESOLVER.resolve_agent_model_settings(list(profile.models), profile, standard)
-                self.assertEqual(plain["executor"], "openai/gpt-6.2-sol")
+                if name == "premium-strong":
+                    self.assertEqual(plain["executor"], "openai/gpt-6.3-astra")
+                    self.assertEqual(settings["executor"], "openai/gpt-6.3-astra#high")
+                else:
+                    self.assertEqual(plain["executor"], "openai/gpt-6.2-sol")
                 self.assertEqual(plain["reviewer"], "openai/gpt-6.3-astra")
                 self.assertEqual(settings["reviewer"], "openai/gpt-6.3-astra#high")
 
@@ -181,6 +197,7 @@ class AgentModelProfilesTest(unittest.TestCase):
             "frugal": {"executor": "standard", "generalist": "standard"},
             "balanced": {"executor": "strong", "generalist": "strong"},
             "premium": {"executor": "strong", "generalist": "strong"},
+            "premium-strong": {"executor": "strong", "generalist": "strong"},
         }
         for name, ceilings in expected.items():
             with self.subTest(profile=name):
