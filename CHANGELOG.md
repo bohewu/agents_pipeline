@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-13
+
+### Added
+
+- Commit Guard can validate bounded, self-contained GLB assets in selected directories under a previously accepted repository policy. It screens the container metadata under strict policy and reports partial coverage for binary content; ordinary blobs retain the 2 MiB limit.
+- Protected GitHub workflow callers can opt in to the accepted-base GLB policy while retaining a pinned scanner and strict builtin screening. The default remains CLI-only.
+
 ## [0.52.0] - 2026-12-12
 
 ### Added
