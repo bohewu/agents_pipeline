@@ -197,7 +197,7 @@ assertion of reviewed bytes, not a signature against that administrator.
 
 ## Policy and local hooks
 
-Tracked optional policy `.commit-guard.json` uses this exact schema:
+Tracked optional policy `.commit-guard.json` has this minimal form (see bounded GLB inspection for the optional field):
 
 ```json
 {"version": 1, "profile": "strict", "engine": "builtin"}
@@ -270,12 +270,38 @@ a Gitleaks scan), and 64 KiB pre-push ref input. Exceeding a hard limit exits 2
 (or 3 for malformed/oversized input), never partial approval. Use smaller explicit
 ranges for a one-time history audit; ordinary commits scan changed indexed files.
 
+### Opt in to bounded GLB inspection
+
+An accepted version-1 policy may include
+`"glb": {"directories": ["apps/studio-web/src/assets"], "maxBytes": 8388608}`.
+Use one to sixteen distinct canonical repository-relative directories made of
+ASCII path segments; no dot segments, trailing dots, wildcards, or drive
+prefixes. The per-file cap must be an integer above 2 MiB and at most 8 MiB.
+Only regular non-executable lowercase `.glb` files below those directories
+qualify, and only when the effective profile is strict. All other blobs retain
+the 2 MiB cap and existing behavior.
+
+This path checks the GLB 2 container, its UTF-8 glTF JSON (up to 2 MiB) and embedded buffer
+lengths, requires an internal BIN chunk, and rejects external URIs and unsupported
+container layouts. The selected detectors screen the embedded JSON; binary
+payloads are not searched, so an otherwise clean GLB reports a partial-coverage
+warning. This is not full glTF validation or a texture/binary secret scan.
+
+The allowance comes only from the already accepted HEAD (staged scan) or BASE
+(range/pre-push scan), never from the candidate or working copy. Land the policy
+separately under normal policy-change checks, then use an accepted base containing
+it for the asset batch. Explicit CLI-only policy ignores the GLB allowance.
+The pinned reusable workflow defaults to CLI-only policy. Protected callers can
+set `use_accepted_glb_policy: true` to read the accepted Git base policy while
+still forcing strict/builtin. This requires an explicit, non-empty accepted base.
+
 ## GitHub consumer integration
 
 `.github/workflows/commit-guard.yml` is a reusable workflow. It checks out the
 candidate repository separately from a trusted scanner source pinned to an explicit
-immutable commit. The current workflow uses builtin-only screening and an explicit
-CLI policy, never the candidate's scanner, ignore configuration, or policy.
+immutable commit. The workflow uses builtin-only screening with CLI policy by default. Its protected
+opt-in reads only the accepted base GLB policy; it never reads candidate policy,
+ignore configuration, or scanner code.
 See `docs/commit-guard.md` for the caller template.
 
 A reusable workflow and scanner SHA become usable remotely only after those files

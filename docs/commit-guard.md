@@ -150,6 +150,28 @@ A repository-owned policy is optional:
 {"version": 1, "profile": "strict", "engine": "builtin"}
 ```
 
+For GLB assets kept directly in Git, first land a separately reviewed policy
+such as:
+
+```json
+{
+  "version": 1,
+  "profile": "strict",
+  "engine": "builtin",
+  "glb": {
+    "directories": ["apps/studio-web/src/assets"],
+    "maxBytes": 8388608
+  }
+}
+```
+
+Then check the asset batch with the reviewed scanner against that accepted base.
+On GitHub, a protected caller can set `use_accepted_glb_policy: true` with a
+pinned scanner and an exact accepted base; the reusable workflow continues to
+force strict/builtin. Outside this opt-in, the CLI-only reusable-workflow
+behavior is unchanged. A valid GLB still reports that its binary buffer was not
+secret-scanned. Use independent asset validation when needed.
+
 Save it as `.commit-guard.json` only when adopting the policy deliberately. After
 reviewing a staged policy-only change, an operator can use
 `check --staged --ack-policy-change`. Agents must not use this flag to silently

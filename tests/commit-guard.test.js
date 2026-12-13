@@ -874,3 +874,91 @@ test("remote-tag retirement requires automatic strict builtin policy and engine 
   } finally { crypto.randomBytes = randomBytes; }
   assert.equal(f.cli(args).exit, 0);
 });
+
+function syntheticGlb({ size = 3 * 1024 * 1024, extra = {}, json } = {}) {
+  const raw = Buffer.from(json ?? JSON.stringify({
+    asset: { version: "2.0" }, buffers: [{ byteLength: size }], ...extra
+  }));
+  const padded = Math.ceil(raw.length / 4) * 4;
+  const bytes = Buffer.alloc(28 + padded + size);
+  bytes.write("glTF", 0); bytes.writeUInt32LE(2, 4); bytes.writeUInt32LE(bytes.length, 8);
+  bytes.writeUInt32LE(padded, 12); bytes.write("JSON", 16);
+  bytes.fill(0x20, 20, 20 + padded); raw.copy(bytes, 20);
+  bytes.writeUInt32LE(size, 20 + padded); bytes.write("BIN\0", 24 + padded);
+  return bytes;
+}
+const glbPolicy = { version: 1, profile: "strict", engine: "builtin",
+  glb: { directories: ["assets/models"], maxBytes: 8 * 1024 * 1024 } };
+function acceptGlbPolicy(f) {
+  f.write(".commit-guard.json", JSON.stringify(glbPolicy));
+  f.stage(".commit-guard.json");
+  return f.commit();
+}
+test("trusted GLB policy allows a bounded asset and accurately reports partial binary coverage", t => {
+  const f = fixture(t); const base = acceptGlbPolicy(f);
+  const file = "assets/models/nested/display.glb"; f.write(file, syntheticGlb()); f.stage(file);
+  const r = f.scan();
+  assert.equal(r.exit, 0); assert.equal(r.result.status, "warn");
+  assert.equal(r.result.coverage, "partial-first-screen");
+  assert.ok(rules(r).includes("GLB_BINARY_UNSCANNED"));
+  assert.equal(r.result.tree_oid, f.git(["write-tree"]));
+  const tip = f.commit();
+  const args = ["check", "--range", base + ".." + tip, "--profile", "strict", "--engine", "builtin"];
+  assert.equal(f.cli([...args, "--policy-source", "auto"]).exit, 0);
+  assert.equal(f.cli([...args, "--policy-source", "cli"]).exit, 2);
+  assert.equal(f.cli(["check", "--pre-push", "--profile", "strict"],
+    "refs/heads/main " + tip + " refs/heads/main " + base + "\n").exit, 0);
+});
+test("GLB policy does not authorize its own incoming assets or widen ordinary file limits", t => {
+  const f = fixture(t); const base = f.clean();
+  const file = "assets/models/display.glb";
+  f.write(".commit-guard.json", JSON.stringify(glbPolicy));
+  f.write(file, syntheticGlb()); f.stage(".commit-guard.json", file);
+  assert.equal(f.scan("strict", ["--ack-policy-change"]).exit, 2);
+  const tip = f.commit();
+  assert.equal(f.cli(["check", "--range", base + ".." + tip, "--profile", "strict"]).exit, 2);
+  for (const outside of ["assets/models-other/display.glb", "assets/models/large.txt"]) {
+    f.write(outside, syntheticGlb()); f.stage(outside);
+    assert.equal(f.scan().exit, 2);
+    f.git(["reset", "HEAD", "--", outside]);
+  }
+});
+test("GLB scanner rejects malformed or oversized assets and external references", t => {
+  const f = fixture(t); acceptGlbPolicy(f);
+  const file = "assets/models/display.glb";
+  const wrongHeader = syntheticGlb({ size: 4 }); wrongHeader.writeUInt32LE(0, 8);
+  for (const data of [wrongHeader, syntheticGlb({ size: 8 * 1024 * 1024 }),
+    syntheticGlb({ extra: { images: [{ uri: "texture.png" }] } })]) {
+    f.write(file, data); f.stage(file);
+    assert.equal(f.scan().exit, 2);
+  }
+});
+test("GLB JSON uses strict secret screening alongside ordinary tracked text", t => {
+  const f = fixture(t); acceptGlbPolicy(f);
+  const file = "assets/models/display.glb";
+  const token = ["gh", "p_", "x".repeat(36)].join("");
+  const escaped = "\\u0067" + token.slice(1);
+  const json = '{"asset":{"version":"2.0"},"buffers":[{"byteLength":4}],"extras":{"description":"' + escaped + '"}}';
+  f.write(file, syntheticGlb({ size: 4, json })); f.stage(file);
+  let r = f.scan();
+  assert.equal(r.exit, 1); assert.ok(rules(r).includes("SEC_KNOWN_TOKEN")); assertRedacted(r, [token, escaped]);
+  f.write(file, syntheticGlb({ size: 4 })); f.write("config.txt", credential(SECRET_A)); f.stage(file, "config.txt");
+  r = f.scan();
+  assert.equal(r.exit, 1); assert.ok(rules(r).includes("SEC_CREDENTIAL_LITERAL")); assertRedacted(r);
+});
+test("GLB policy rejects a noncanonical directory or an excessive limit", t => {
+  const f = fixture(t); f.clean();
+  for (const glb of [{ ...glbPolicy.glb, directories: ["assets/../models"] },
+    { ...glbPolicy.glb, maxBytes: 8 * 1024 * 1024 + 1 }]) {
+    f.write(".commit-guard.json", JSON.stringify({ ...glbPolicy, glb })); f.stage(".commit-guard.json");
+    assert.equal(f.scan().exit, 3);
+  }
+});
+test("pre-push keeps GLB authority separate for different accepted bases", t => {
+  const f = fixture(t); const without = f.clean(); const withPolicy = acceptGlbPolicy(f);
+  const file = "assets/models/display.glb";
+  f.write(file, syntheticGlb()); f.stage(file); const tip = f.commit();
+  const input = "refs/heads/main " + tip + " refs/heads/with-policy " + withPolicy + "\n" +
+    "refs/heads/main " + tip + " refs/heads/without-policy " + without + "\n";
+  assert.equal(f.cli(["check", "--pre-push", "--profile", "strict"], input).exit, 2);
+});

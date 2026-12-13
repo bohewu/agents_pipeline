@@ -11,7 +11,7 @@ const LOCAL_FILE = "commit-guard-local.json";
 const POLICY_ACK_FILE = "commit-guard-policy-ack.json";
 const PROFILES = ["audit", "legacy-ratchet", "strict"];
 const ENGINES = ["builtin", "gitleaks-required"];
-const LIMITS = Object.freeze({ blob: 2 * 1024 * 1024, output: 32 * 1024 * 1024, commits: 200, files: 2000, findings: 2000 });
+const LIMITS = Object.freeze({ blob: 2 * 1024 * 1024, glb: 8 * 1024 * 1024, output: 32 * 1024 * 1024, commits: 200, files: 2000, findings: 2000 });
 
 class GuardError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -76,11 +76,13 @@ function tree(cwd, revision) {
   }
   return result;
 }
-function blob(cwd, entry) {
+function blob(cwd, entry, limit = LIMITS.blob) {
   if (!entry || entry.type !== "blob") return null;
   const size = Number(gitText(cwd, ["cat-file", "-s", entry.oid]));
-  if (!Number.isSafeInteger(size) || size > LIMITS.blob) fail(2, "A blob exceeds the supported scan limit; narrow the scope or inspect it separately.");
-  return git(cwd, ["cat-file", "blob", entry.oid]).stdout;
+  if (!Number.isSafeInteger(size) || size > limit) fail(2, "A blob exceeds the supported scan limit; narrow the scope or inspect it separately.");
+  const bytes = git(cwd, ["cat-file", "blob", entry.oid]).stdout;
+  if (bytes.length !== size) fail(2, "Git blob size changed while scanning.");
+  return bytes;
 }
 function parsePolicy(buffer) {
   let value;
@@ -89,9 +91,21 @@ function parsePolicy(buffer) {
     fail(3, "Invalid Commit Guard policy JSON.");
   }
   if (!value || Array.isArray(value) || typeof value !== "object" || value.version !== 1 ||
-      Object.keys(value).some(k => !["version", "profile", "engine"].includes(k)) ||
+      Object.keys(value).some(k => !["version", "profile", "engine", "glb"].includes(k)) ||
       (value.profile !== undefined && !PROFILES.includes(value.profile)) ||
       (value.engine !== undefined && !ENGINES.includes(value.engine))) fail(3, "Unsupported Commit Guard policy fields or values.");
+  if (value.glb !== undefined) {
+    const glb = value.glb;
+    if (!glb || typeof glb !== "object" || Array.isArray(glb) ||
+        Object.keys(glb).some(k => !["directories", "maxBytes"].includes(k)) ||
+        !Number.isSafeInteger(glb.maxBytes) || glb.maxBytes <= LIMITS.blob || glb.maxBytes > LIMITS.glb ||
+        !Array.isArray(glb.directories) || !glb.directories.length || glb.directories.length > 16 ||
+        new Set(glb.directories).size !== glb.directories.length ||
+        glb.directories.some(dir => typeof dir !== "string" || dir.length > 256 ||
+          dir.split("/").some(part => !/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part) || part.endsWith(".")))) {
+      fail(3, "Unsupported Commit Guard GLB policy.");
+    }
+  }
   return value;
 }
 function regularFile(file) {
@@ -167,6 +181,8 @@ function policy(cwd, opts, baseHead) {
   if (!PROFILES.includes(profile) || !ENGINES.includes(engine)) fail(3, "Invalid effective Commit Guard policy.");
   return {
     profile, engine,
+    // Only the existing HEAD/range base can opt in. CLI-only scans never reach here.
+    glb: profile === "strict" ? committed.glb : undefined,
     source: opts.profile ? "cli" : configProfile ? "git-config" : local.profile ? "local-install" : committed.profile ? "committed-policy" : "default-audit",
     gitleaksPath: opts.gitleaksPath || gitConfig(cwd, "commitguard.gitleaksPath") || "gitleaks"
   };

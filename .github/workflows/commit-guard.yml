@@ -24,6 +24,11 @@ on:
         required: false
         default: strict
         type: string
+      use_accepted_glb_policy:
+        description: "Opt in to GLB rules from the accepted base commit; strict builtin only"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -75,18 +80,26 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Scan every incoming commit using trusted CLI policy
+      - name: Scan every incoming commit using the pinned scanner
         working-directory: candidate
         shell: bash
         env:
           BASE_SHA: ${{ inputs.base_sha }}
           HEAD_SHA: ${{ inputs.head_sha }}
           GUARD_PROFILE: ${{ inputs.profile }}
+          USE_ACCEPTED_GLB_POLICY: ${{ inputs.use_accepted_glb_policy }}
         run: |
           set -euo pipefail
           if [[ "$BASE_SHA" == 0000000000000000000000000000000000000000 ]]; then
             BASE_SHA=EMPTY
           fi
-          node ../trusted-guard/tools/commit-guard.js check \
-            --range "$BASE_SHA..$HEAD_SHA" \
-            --policy-source cli --profile "$GUARD_PROFILE" --engine builtin --format json
+          if [[ "$USE_ACCEPTED_GLB_POLICY" == true ]]; then
+            [[ "$GUARD_PROFILE" == strict && "$BASE_SHA" != EMPTY ]]
+            node ../trusted-guard/tools/commit-guard.js check \
+              --range "$BASE_SHA..$HEAD_SHA" \
+              --policy-source auto --profile strict --engine builtin --format json
+          else
+            node ../trusted-guard/tools/commit-guard.js check \
+              --range "$BASE_SHA..$HEAD_SHA" \
+              --policy-source cli --profile "$GUARD_PROFILE" --engine builtin --format json
+          fi

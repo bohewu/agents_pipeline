@@ -2,6 +2,7 @@
 
 const { POLICY_FILE, LIMITS, fail, git, gitText, repository, head, isOid, resolveCommit, tree, blob, parsePolicy, policyAckRecord, writePolicyAck, consumePolicyAck, policy } = require("./common");
 const { detectorContext, detect } = require("./detectors");
+const { glbLimit, detectGlb } = require("./glb");
 const remoteTag = require("./remote-tag");
 const { Gitleaks } = require("./gitleaks");
 
@@ -93,10 +94,14 @@ function check(cwd, opts, input = "") {
     if (finding.coverage) report.coverage = "partial-first-screen";
     if (report.findings.length > LIMITS.findings) fail(2, "Finding limit exceeded; no partial approval was issued.");
   }
-  function scanFile(file, entry, ctx) {
+  function scanFile(file, entry, ctx, glb) {
     if (!entry) return [];
-    const key = `${ctx.key}\0${file}\0${entry.mode}\0${entry.oid}`;
-    if (!scanCache.has(key)) scanCache.set(key, detect(file, entry, blob(cwd, entry), ctx.context));
+    const limit = glbLimit(file, entry, glb);
+    const key = `${ctx.key}\0${limit}\0${file}\0${entry.mode}\0${entry.oid}`;
+    if (!scanCache.has(key)) {
+      const scan = limit ? detectGlb : detect;
+      scanCache.set(key, scan(file, entry, blob(cwd, entry, limit), ctx.context));
+    }
     const findings = scanCache.get(key);
     for (const finding of findings) {
       if (finding.redaction === null || finding.redaction === undefined) continue;
@@ -115,12 +120,12 @@ function check(cwd, opts, input = "") {
     })).sort();
     for (const file of changed) {
       if (++report.checked_files > LIMITS.files) fail(2, "Changed-file limit exceeded; narrow the scan scope.");
-      const findings = scanFile(file, after.get(file), ctx);
+      const findings = scanFile(file, after.get(file), ctx, p.glb);
       let allowance = null;
       if (p.profile === "legacy-ratchet") {
         for (const previous of before) {
           const counts = new Map();
-          for (const f of scanFile(file, previous.get(file), ctx)) counts.set(f.identity, (counts.get(f.identity) || 0) + 1);
+          for (const f of scanFile(file, previous.get(file), ctx, p.glb)) counts.set(f.identity, (counts.get(f.identity) || 0) + 1);
           if (allowance === null) allowance = counts;
           else {
             for (const [identity, count] of allowance) {
@@ -174,7 +179,8 @@ function check(cwd, opts, input = "") {
         notePolicy(p);
         getContext(p);
         for (const commit of commitRange(cwd, range)) {
-          const key = `${commit}\0${p.profile}\0${p.engine}\0${p.gitleaksPath}`;
+          // The same commit can be pushed to refs with different trusted GLB policies.
+          const key = `${commit}\0${p.profile}\0${p.engine}\0${p.gitleaksPath}\0${JSON.stringify(p.glb)}`;
           if (completed.has(key)) continue;
           completed.add(key);
           seenCommits.add(commit);
