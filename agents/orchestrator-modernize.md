@@ -144,6 +144,7 @@ If `--full-auto` is provided:
    - If `modernize_mode` is `phase-exec` or `full-exec` and `target_project_dir` is missing, stop and report that execution modes require an existing target project directory. Provide an exact next-step option: create the target directory manually.
 4. **Gitignore check**: Verify `output_dir` is listed in the project's `.gitignore`. If missing, warn the user.
 5. **Checkpoint resume**: If `resume_mode = true`, check for `<run_output_dir>/checkpoint.json`. If found, load it and validate that `checkpoint.orchestrator` matches `orchestrator-modernize`; on mismatch, warn and start fresh. If valid and `autopilot_mode = true`, resume automatically and skip completed stages without asking confirmation. If valid and `autopilot_mode != true`, display completed stages, ask user to confirm resuming, and skip completed stages. If not found, warn and start fresh.
+6. After target and profile checks, on fresh entry and resume, read `protocols/LINT_AUTO.md` for read-only discovery in in-scope repositories only. Discovery does not authorize running checks or changing validation infrastructure. A target path in the plan does not put that repository in scope for discovery.
 
 Execution root policy:
 
@@ -355,7 +356,7 @@ In-place transition rules:
 - Before the first execution phase, load the runtime's authoritative installed `orchestrator-pipeline` definition. In Codex this is `${CODEX_HOME:-$HOME/.codex}/agents/orchestrator-pipeline.toml`.
 - The current/main agent MUST adopt that Pipeline definition in place for the phase. Do NOT spawn, delegate to, or hand off control to another primary orchestrator.
 - Preserve the Modernize phase sequence and checkpoint state around each Pipeline phase so `full-exec` can resume outer sequencing after the phase result.
-- Pipeline atomization, routing, execution, testing, review, retries, and synthesis remain governed by the adopted Pipeline definition. Dispatch only its worker roles as direct children of the current/main agent; exported worker roles are leaf agents.
+- Pipeline atomization, routing, execution, testing (including lint auto), review, retries, and synthesis remain governed by the adopted Pipeline definition. Dispatch only its worker roles as direct children of the current/main agent; exported worker roles are leaf agents.
 - For `phase-exec` / `full-exec`, execute against project B (`target_project_dir`), not source project A. For `branch`, execute in the current project on `target_branch`.
 - Treat `working_project_dir` as the source of truth for tool cwd, status anchoring, and later manual continuation. In branch mode, set it to the current project path.
 - If the current/main agent or its tools cannot operate safely in `working_project_dir`, stop Stage 5 and provide the human-facing target-project `$run-pipeline` command; never continue implementation from the wrong project.

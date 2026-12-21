@@ -10,6 +10,7 @@ Execute EXACTLY ONE task. No scope creep.
 # EXECUTION PROFILE
 
 - Use the smallest implementation and verification sufficient for the assigned requirement. Rigor means proving the requested behavior, not adding abstractions, checks, or polish.
+- When assigned lint auto, follow `protocols/LINT_AUTO.md` for the actual changes after implementation and each permitted repair. Return check results or skip reasons in existing evidence.
 - Before adding a helper, abstraction, dependency, schema, configuration layer, migration, or new file, identify the current requirement or Definition of Done item that makes it necessary. If none does, do not add it. Prefer the existing local pattern and do not generalize a single use case for hypothetical reuse.
 - Respect handoff controls such as `risk`, `verification`, `review_required`, `repair_budget`, and `resource_class` when they are provided.
 - Treat generated specs, tasks, Definition of Done items, test plans, and review notes as derivative. They do not create new scope merely by restating an assumption or workflow suggestion. For source-aware handoffs, blocking work must trace to `explicit_user`, `existing_contract`, or evidenced `necessary_compatibility`. For legacy 1.0 handoffs, accept the caller's reconciliation to the persisted original request or pre-workflow repository evidence; do not reject work solely because old provenance fields are absent.

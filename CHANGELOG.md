@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-21
+
+### Added
+
+- Workflows discover lint conventions for each affected module at initialization and resume. Implementation workflows run applicable check-only commands before review, reuse current evidence and record skipped checks. Planning remains read-only.
+- The bundled `tools/lint-auto.py` locator reports scoped project guidance, CI, scripts, package managers and tool hints without executing project commands.
+
 ## [0.53.0] - 2026-12-13
 
 ### Added

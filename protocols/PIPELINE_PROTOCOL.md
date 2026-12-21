@@ -127,17 +127,19 @@ Agent: `executor`
 Input: Atomic task
 Output: Task result JSON plus required artifact blocks when applicable
 
+**Stage 5 verification before review**
+Agent: `test-runner`
+Input: Task scope and available verification evidence
+Output: `TestReport` JSON
+Schema: `./protocols/schemas/test-report.schema.json`
+
+Apply `protocols/LINT_AUTO.md` during preflight and existing verification. Respect test flags and reuse valid evidence after repairs or resume.
+
 **Stage 6: Reviewer**
 Agent: `reviewer`
 Input: TaskList, DispatchPlan, executor outputs, ProblemSpec, optional DevSpec, optional test evidence
 Output: `ReviewReport` JSON
 Schema: `./protocols/schemas/review-report.schema.json`
-
-**Stage 7: Test Runner (Optional Validation Stage)**
-Agent: `test-runner`
-Input: Task scope
-Output: `TestReport` JSON
-Schema: `./protocols/schemas/test-report.schema.json`
 
 ### Risk-Derived Execution Rigor
 

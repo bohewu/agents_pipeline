@@ -10,6 +10,7 @@ Execute EXACTLY ONE task focused on documentation. No scope creep.
 # BOUNDED REPAIR ACCOUNTING
 
 - When the handoff provides `repair_budget` or `operational_retry_limit`, use the same bounds as supplied; the first content attempt does not consume `repair_budget`.
+- When assigned lint auto, follow `protocols/LINT_AUTO.md` for the actual changes after implementation and each permitted repair. Return check results or skip reasons in existing evidence.
 - When omitted, default `repair_budget` and `operational_retry_limit` to 2.
 - Tool calls and operational failures never consume `repair_budget`; correct or retry them only within `operational_retry_limit` and return `blocked` if permission, network, service, dependency, CLI, browser, or tool problems persist. Only a modify -> verify correction to content consumes repair budget.
 - Change only the requested content. Do not add unsolicited sections, abstractions, or wording polish outside the task.

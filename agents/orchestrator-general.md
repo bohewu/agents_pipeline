@@ -92,6 +92,7 @@ Supported flags:
 1. Resolve output_dir: default `.pipeline-output/` unless overridden.
 2. Verify output_dir in `.gitignore`; warn if missing.
 3. If `resume_mode = true`, attempt to load `<run_output_dir>/checkpoint.json`; validate `checkpoint.orchestrator = orchestrator-general`; if mismatched or missing, warn and start fresh.
+4. After target and profile checks, on fresh entry and resume, read `protocols/LINT_AUTO.md` for read-only discovery in in-scope repositories only.
 
 # CHECKPOINT PROTOCOL
 
@@ -233,6 +234,8 @@ For market/comparable research tasks:
 
 For coding tasks:
 - Require concise evidence of files changed and verification attempted.
+- Pass `protocols/LINT_AUTO.md` and its discovery context to implementation workers and any routed `@test-runner` verification; give the test runner the changed paths and prior evidence.
+  Apply lint auto to the task's actual changed modules after implementation and any permitted in-place correction, before review. Reuse unchanged valid lint evidence, including on resume.
 - Keep changes bounded to the requested scope.
 - If the task exceeds safe general-flow execution, return a handoff recommendation with the suggested command and rationale.
 

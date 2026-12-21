@@ -271,6 +271,7 @@ If the user prompt explicitly references a persisted handoff file such as `<outp
     - validate required fields (`working_project_dir`, `phase_execution_contract`, `context_paths`)
     - verify referenced `context_paths` exist and are readable (warn on optional missing files; block on required core docs)
    - surface phase ID/title and exit criteria before Stage 0
+9. After target and profile checks, on fresh entry and resume, read `protocols/LINT_AUTO.md` for read-only discovery in in-scope repositories only.
 
 # CHECKPOINT PROTOCOL
 
@@ -554,6 +555,7 @@ Stage 5: Execute batches + optional validation:
   - include task intent/baseline/source metadata, legacy class/signals, and the resolved per-attempt ReasoningDecision; the executor must not reinterpret risk as effort
   - include the current scope boundary, explicit non-goals or out-of-scope constraints when supplied, exact Definition of Done, and required verification; instruct the worker to use the smallest sufficient implementation and verification
   - include `validation_infrastructure` unchanged after legacy normalization; refuse only a task that would create or expand validation infrastructure without recorded authorization, not a legacy task merely missing the field
+  - when `skip_tests = false`, pass `protocols/LINT_AUTO.md` and its discovery context for lint verification of the task's actual changed modules after implementation and any task-local repair
   - tool calls and operational failures never consume `repair_budget`; harness failures likewise consume neither repair nor recovery budget. Use only the Materiality Gate's bounded in-place handling and stop when the same harness/infrastructure signature occurs twice consecutively
 - Honor `max_parallelism` from `dispatch-plan.json`; `parallel = true` never permits exceeding that cap.
 - Treat `resource_class = browser` and `resource_class = server` batches as exclusive by default: do not run more than one such batch at a time.
@@ -565,7 +567,10 @@ Stage 5: Execute batches + optional validation:
 - If an executor returns `blocked` for a non-hard blocker, record it, continue remaining runnable tasks, then apply `protocols/MATERIALITY_GATE.md` and the BLOCKER RECOVERY POLICY before ending the execution stage.
 - After each task completion or reconciliation point, immediately flush the semantic status deltas needed for that point. Prefer one status CLI call with `--event batch` when a task outcome and its related agent lifecycle deltas land together; use single-event calls only when there is exactly one delta or an intermediate write matters. Coalesce heartbeats so only the latest still-useful heartbeat per active agent is flushed, keep standalone heartbeats coarse (roughly >=15 seconds), and skip redundant heartbeats when completion or a richer batched delta is likely soon. Apply the same rule to stage-scoped subagent dispatch/completion even when no canonical task exists yet.
 - If `skip_tests = false`, run @test-runner after execution and attach `test-report.json` evidence for Stage 6
+  - Pass `protocols/LINT_AUTO.md`, its discovery context, and the actual changed modules to that handoff. Reuse unchanged valid lint evidence, including on resume, before running any remaining lint checks.
 - If `test_only = true`, skip executor dispatch and run only @test-runner, then continue to Stage 6 and stop after final summary (skip retry/compression stages)
+  - Limit lint auto to actual changed modules within the existing validation scope.
+- Before Stage 6 on resume, use the existing `@test-runner` handoff for missing or invalidated lint evidence when `skip_tests = false`; do not replay implementation.
 Stage 6: @reviewer -> `review-report.json` (pass/fail + issues + delta recommendations) with `mode = pipeline`, TaskList/DeltaTaskList, DispatchPlan, executor outputs, ProblemSpec, optional DevSpec, explicit non-goals or out-of-scope constraints when supplied, and the required verification. Review the complete run and prioritize high-risk or L-complexity TaskList entries. Preserve requirement source and validation authority: derivative DoD/test-plan wording is not independent scope, and missing `workflow_suggested` validation does not fail by itself. For legacy 1.0 input, include the orchestrator's reconciliation to the original request or pre-workflow repository evidence and the normalized false validation-infrastructure value; do not demand absent 1.1 provenance. When `overall_status = fail`, reviewer MUST prefix every issue/followup string with `[artifact]`, `[evidence]`, or `[logic]`. Only evidence-backed blocking P0-P2 findings may fail the run; P3 suggestions, wording preferences, optional improvements, and alternative designs that already satisfy the contract never enter `required_followups`. Adequate targeted evidence is sufficient unless a changed shared boundary or explicit requirement proves a wider gap. Ordinary review uses the centrally projected effort for the saved reviewer configuration; only `--review=max`, material high-consequence security/data-integrity review, or reviewer reasoning recovery may request `max`, never generic risk. Reviewer models never uplift. Resolve every Stage 6 reviewer attempt independently with `dispatch_context = pipeline-review`, including post-repair and delta-round re-reviews. If `review_reasoning_effort = max`, pass exact reviewer-only `explicit_effort = max`: adaptive requests and verifies it, shadow records it without applying it, and inherit conflicts. It remains deep ordinary review, not certification. No executor, test runner, or other role receives this override.
 Stage 7: If fail and `test_only = false` -> treat the review result as input and apply `protocols/MATERIALITY_GATE.md` to each finding before creating work. Harness and operational failures do not enter Stage 7; use only their bounded task-local handling and report a blocker when that is unavailable or exhausted. Retry only blocking P0-P2 followups that name the unmet original requirement, concrete evidence, practical impact, and smallest necessary fix. Before each affected product task is redispatched, atomically increment that originating task's persisted `retry_opportunities_used`; a capability-recovery claim already counts as one, and a task at `max_retry_rounds` cannot be redispatched. If every `required_followups` entry is `[artifact]` and/or `[evidence]`, first exclude harness and operational failures, then prefer a narrow repair pass that re-dispatches only the affected producing task. If any `required_followups` entry is `[logic]` after admission, create DeltaTaskList and re-run Stage 4-6 within the remaining per-task opportunities and the run's max_retry_rounds.
 Stage 8: Only if `compress_mode = true`, decide whether the run is trivial enough for inline compression.
@@ -620,6 +625,7 @@ If `decision_only = true`:
 # TEST FLAG RULES
 
 - If `skip_tests = true` (`--no-test`): skip @test-runner and require reviewer to add an explicit "verification skipped" warning.
+  Skip automatic lint execution through task workers as well.
 - If `test_only = true` (`--test-only`): skip executor dispatch in Stage 5, run @test-runner + @reviewer for validation only, then summarize and stop (skip retry/compression stages).
 
 # BLOCKER RECOVERY POLICY
@@ -668,6 +674,7 @@ If `decision_only = true`:
   - P3 suggestions, wording preferences, and optional improvements never create delta tasks or consume a retry round.
   - If prefixes are mixed, only skip the broad Stage 4-6 retry when every followup is `[artifact]` or `[evidence]` and the repair can stay within the existing task boundaries. Otherwise use the normal delta-task retry path.
 - If `test_only = true`, skip Stage 7 retries and summarize the reviewer result directly.
+- After any permitted repair, including a narrow artifact/evidence repair, apply Stage 5's lint-auto verification and evidence reuse before re-review, honoring `skip_tests`.
 - On review fail (and retries remaining):
   1) Apply `protocols/MATERIALITY_GATE.md`, then convert only admitted `required_followups` into Delta tasks (atomic)
   2) Re-run router + execute + reviewer

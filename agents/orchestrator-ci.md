@@ -91,6 +91,7 @@ If `generate_mode = false`, ignore all generate-only flags.
 1. **Resolve output root**: If `--output-dir` was provided, use that base path. Otherwise default to `.pipeline-output/`. Fresh runs use `<output_root>/<run_id>/`.
 2. **Gitignore check**: Verify the base output root is listed in the project's `.gitignore`. If missing, warn the user.
 3. **Checkpoint resume**: If `resume_mode = true`, check for `<run_output_dir>/checkpoint.json`. If found, load it and validate that `checkpoint.orchestrator` matches `orchestrator-ci`; on mismatch, warn and start fresh. If valid, display completed stages, ask user to confirm resuming, and skip completed stages. If not found, warn and start fresh.
+4. After target and profile checks, on fresh entry and resume, read `protocols/LINT_AUTO.md` for read-only discovery in in-scope repositories only. Discovery does not authorize running checks or changing validation infrastructure.
 
 ## CHECKPOINT PROTOCOL
 
@@ -137,6 +138,7 @@ Dispatch the following tasks (prefer @executor for bounded execution work):
 
 1) **ci-plan** — CI Plan
    - Output: artifact `<output_dir>/ci/ci-plan.md`
+   - Pass the discovered existing checks to the worker to use in the CI plan.
 2) **cd-plan** — CD Plan
    - Output: artifact `<output_dir>/ci/cd-plan.md`
 3) **docker-plan** — Docker Plan
@@ -146,6 +148,7 @@ Dispatch the following tasks (prefer @executor for bounded execution work):
 5) **generate** — Config Generation (conditional)
    - Output: generated files (only if `generate_mode = true`)
    - If missing required inputs (repo paths, commands, envs), return `blocked`.
+   - Pass `protocols/LINT_AUTO.md` and the discovery context directly to the generation worker even when tasks 1–4 are skipped. Within existing permissions and budgets, verify the configuration actually changed before delivery and report lint results or skip reasons.
    - Because the user explicitly supplied `--generate`, pass
      `validation_infrastructure = { "authorized": true, "source": "explicit_user", "source_ref": "current_invocation:--generate" }`
      unchanged to the generation worker. This authorizes only the requested CI

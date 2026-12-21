@@ -83,6 +83,7 @@ If unsupported flags are provided:
 1. Resolve the base output root: default `.pipeline-output/` unless overridden; fresh runs use `<output_root>/<run_id>/`.
 2. Verify the base output root is in `.gitignore`; warn if missing.
 3. If `resume_mode = true`, attempt to load `<run_output_dir>/checkpoint.json`; validate `checkpoint.orchestrator = orchestrator-spec`; if mismatched or missing, warn and start fresh.
+4. After target and profile checks, on fresh entry and resume, read `protocols/LINT_AUTO.md` for read-only discovery in in-scope repositories only. Discovery does not authorize running checks or changing validation infrastructure.
 
 # CHECKPOINT PROTOCOL
 

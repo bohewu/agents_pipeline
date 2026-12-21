@@ -80,6 +80,7 @@ If conflicting scout flags exist (e.g. --skip-scout + --force-scout):
 1. **Resolve output root**: If `--output-dir` was provided, use that base path. Otherwise default to `.pipeline-output/`. Fresh runs use `<output_root>/<run_id>/`.
 2. **Gitignore check**: Verify the base output root is listed in the project's `.gitignore`. If missing, warn the user.
 3. **Checkpoint resume**: If `resume_mode = true`, check for `<run_output_dir>/checkpoint.json`. If found, load it and validate that `checkpoint.orchestrator` matches `orchestrator-analysis`; on mismatch, warn and start fresh. If valid, display completed stages, ask user to confirm resuming, and skip completed stages. If not found, warn and start fresh.
+4. After target and profile checks, on fresh entry and resume, read `protocols/LINT_AUTO.md` for read-only discovery in in-scope repositories only, respecting `--focus`. Discovery does not authorize running checks or changing validation infrastructure.
 
 # CHECKPOINT PROTOCOL
 

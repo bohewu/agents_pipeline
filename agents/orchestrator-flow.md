@@ -234,7 +234,8 @@ If an invalid `--capability-recovery` value is provided:
    - If checkpoint is valid and `autopilot_mode = false`, display completed stages, ask user to confirm resuming, then skip completed stages.
    - For any other missing/invalid checkpoint, warn and start fresh. If this was a resume-only invocation (`main_task_prompt` still empty), require a new prompt for the fresh run.
 4. **Commit helper normalization**: If the prompt clearly asks to commit before work starts or after work finishes, normalize that request into `commit_mode = before|after` when no explicit `--commit=*` flag was provided. Strip workflow-only commit wording from the scoped prompt passed to Stage 1 and Stage 2 so it does not consume one of Flow's 5 tasks.
-5. **Optional pre-run commit helper**: If `commit_mode = before`, dispatch one bounded `@peon` git helper before Stage 0 to inspect git state and create at most one commit when there are changes. This helper action is not part of the `FlowTaskList` and does not count toward the max-5 task cap.
+5. After target and profile checks, on fresh entry and resume, read `protocols/LINT_AUTO.md` for read-only discovery in in-scope repositories only.
+6. **Optional pre-run commit helper**: If `commit_mode = before`, dispatch one bounded `@peon` git helper before Stage 0 to inspect git state and create at most one commit when there are changes. This helper action is not part of the `FlowTaskList` and does not count toward the max-5 task cap.
 
 ## CHECKPOINT PROTOCOL
 
@@ -534,6 +535,8 @@ Stage 3 — Dispatch & Execution
   - `task_intent`, intent-baseline/source metadata, legacy `reasoning_class`, `reasoning_signals`, and the resolved per-attempt ReasoningDecision
   - `operational_retry_limit`, the rule that the first implementation/content attempt is free, and the no-progress/failure-signature stop conditions
   - Artifact output contract (below)
+- For implementation and permitted repair handoffs, pass `protocols/LINT_AUTO.md` and its discovery context to the assigned worker.
+  Within the existing task, verify its actual changed modules after implementation and any repair, before review. Reuse unchanged valid lint evidence, including on resume.
 - For visible frontend UI implementation or polish tasks, include `skills/frontend-aesthetic-director/SKILL.md` in the handoff when relevant. If `ui-ux-workflow` output or wireframes are present, treat them as upstream source of truth rather than asking the executor to redesign the flow.
 - For each task handoff, include status instructions: executors may return semantic updates only for their assigned task and their own agent attempt; the orchestrator serializes those deltas through the neutral status CLI. Executors should request standalone heartbeats only for genuinely long-running active work, keep them coarse (roughly no more than once per 15 seconds unless semantic/resource/cleanup state changes), and reflect cleanup state before reporting success.
 - For any `process`, `server`, or `browser` task, include explicit cleanup expectations in the handoff.
@@ -592,6 +595,7 @@ If primary_output is implementation:
 # Stage 4.5 — Optional Review Gate
 
 - If `review_mode = on`, dispatch `@reviewer` after Stage 4 synthesis and before any handoff/kanban/commit helpers.
+- Before review, including on resume, use current Stage 3 lint evidence; address any verification gaps only through the existing task and within its bounds.
 - Reviewer handoff MUST use `mode = ad_hoc` and include explicit review targets: changed files/artifacts, task outputs/evidence, ProblemSpec plus task `trace_ids`, each task's unchanged `validation_infrastructure` authorization, explicit non-goals or out-of-scope constraints when supplied, and the required verification. For legacy input, include the reconciliation to the original request or pre-workflow repository evidence and normalized false authorization instead of demanding absent fields. Derivative DoD or `workflow_suggested` checks are not independent blocking authority.
 - Resolve the initial reviewer and single re-review independently through the reasoning dispatch protocol. Ordinary review uses the centrally projected effort for the saved reviewer configuration. Only `--review=max`, a material high-consequence security/data-integrity review, or reviewer reasoning recovery may request `max`; generic risk alone does not. Reviewer models never uplift. If `review_reasoning_effort = max`, pass exact reviewer-only `explicit_effort = max`: adaptive requests and verifies it, shadow records it without applying it, and inherit conflicts. It remains ordinary deep review, not certification. No non-review role receives this override.
 - Persist the reviewer result to `<run_output_dir>/flow/review-report.json`.
@@ -602,7 +606,7 @@ If primary_output is implementation:
   - Do NOT create new Flow tasks, delta tasks, or a planner/router retry path.
   - Perform at most ONE bounded repair cycle inside the same run.
   - Route the narrowest honest fix based on `required_followups`; prefer targeted artifact/evidence repair for `[artifact]` or `[evidence]` failures, and the smallest scoped implementation repair for `[logic]` failures. A harness-only evidence failure does not enter this reviewer repair cycle; use only its task-local in-place allowance, then block if it remains.
-  - After that repair, re-run `@reviewer` once on the repaired targets.
+  - After that repair, apply Stage 3's lint-auto verification rule before re-running `@reviewer` once on the repaired targets.
   - If the second review still fails, emit final failed/blocked task and run outcomes, stop before terminal helpers that would finalize success, and report blockers and required followups.
 - The reviewer repair cycle is separate from execution `flow_recovery_used`, but it is still limited to one targeted repair and one re-review. Neither allowance may reset or multiply the other.
 - `commit_mode = after` MUST wait for a passing review when `review_mode = on`.
