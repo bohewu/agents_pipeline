@@ -161,7 +161,14 @@ class LintAutoContractTest(unittest.TestCase):
             self.assertEqual(sync.returncode, 0, sync.stderr or sync.stdout)
             helper = target / "tools/lint-ratchet.py"
             self.assertEqual(helper.read_bytes(), (REPO_ROOT / "tools/lint-ratchet.py").read_bytes())
-            for adapter in ("lint_ratchet_sarif.py", "lint_ratchet_clippy.py", "lint_ratchet_web.py"):
+            for adapter in (
+                "lint_ratchet_sarif.py",
+                "lint_ratchet_clippy.py",
+                "lint_ratchet_web.py",
+                "lint_ratchet_script.py",
+                "lint_ratchet_psscriptanalyzer.py",
+                "lint-psscriptanalyzer.ps1",
+            ):
                 self.assertEqual((helper.parent / adapter).read_bytes(), (REPO_ROOT / "tools" / adapter).read_bytes())
             cli = subprocess.run([sys.executable, str(helper), "--help"], cwd=target,
                                  capture_output=True, text=True, timeout=10)

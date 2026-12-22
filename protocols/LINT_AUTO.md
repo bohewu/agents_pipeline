@@ -23,6 +23,13 @@ Honor explicit user constraints and all applicable project requirements. Keep th
 
 Examples include ESLint or Biome for JS/TS, Ruff or Pylint for Python, .NET analyzers, Rust Clippy, golangci-lint, clang-tidy, PSScriptAnalyzer, ShellCheck and actionlint for workflows. Check local binaries, virtual environments and plugins. Use the project's own alternatives on other stacks. Avoid running several equivalent checks. Preserve distinct required checks.
 
+For an individual file, inspect `target_checks[path]` alongside its ancestor `layers`. The locator suggests candidates without establishing readiness or enumerating additional inputs. Review `tool_scripts` (including `next-lint`, `tsc`, `shellcheck`, `psscriptanalyzer` and `actionlint`), task wrappers, scoped CI and the actual tool resolution. Check what each command runs, which files it includes and which settings it loads.
+
+- **React and Next.js.** For JS/TS inputs inspect `stack`, `language`, `jsx`, owning `project`, `lint_candidates` and any `typecheck_candidates`. A TSX file can belong to a Next.js package with both React and TypeScript. Review that package's `web_project` fields `framework`, `languages`, `next_configs`, `ts_configs`, `declared_versions` and `installed_versions` against workspace resolution and the lock. Check the actual ESLint configuration, parser, React Hooks rules and framework plugins for each JSX/TSX selection. Preserve existing compatible legacy `next lint` scripts where supported. Next.js 16 uses the ESLint CLI with compatible flat configuration. Keep a required type check such as `tsc --noEmit` independent of lint.
+- **Shell.** Inspect `.sh`, `.bash`, `.dash`, `.ksh` and supported shell shebangs, including extensionless scripts. Resolve the dialect, sourced files, effective `.shellcheckrc` or `shellcheckrc`, directives and command options.
+- **PowerShell.** Inspect `.ps1`, `.psm1` and `.psd1`, applicable analyzer settings such as `PSScriptAnalyzerSettings.psd1` and any explicit settings path. Review `host_candidates`, `host_requirements` and `host_scan_complete` against the full script, guidance and CI. Verify the actual host edition/version and installed PSScriptAnalyzer module and cmdlet in that host. A host executable alone cannot establish module availability.
+- **GitHub Actions.** Select only reviewed `.github/workflows/*.yml` or `*.yaml` workflow files for actionlint. Inspect `.github/actionlint.yaml` or `.github/actionlint.yml`, explicit config, exclusions, referenced local actions or workflows and any nested ShellCheck or Pyflakes invocation.
+
 For web modules, apply that order independently to scripts, styles and markup. Check Stylelint for CSS and SCSS against `stylelint.config.*`, `.stylelintrc*`, the `stylelint` key in `package.json` and `.stylelintignore`. Check HTML-Validate for HTML against `.htmlvalidate.*`, `.htmlvalidateignore` and explicit config paths such as `html-validate.config.*`. Review the actual settings, file selection and exclusions in the module and its owning workspace. The locator reports candidate `tool_scripts`, `tool_dependencies` and `stylelintConfig` when present. Resolve `ambiguous_scripts` by reading the wrappers. The separate `local` and `on_path` hints do not establish readiness. A generic lint script or an ESLint dependency alone cannot establish coverage of CSS or HTML.
 
 For Vue single-file components, preserve ESLint script and template checks with the project's Vue parser and plugin, and keep type checking such as `vue-tsc --noEmit` separate. Run Stylelint on style blocks only with compatible syntax. Run HTML-Validate on templates only with an explicitly configured, compatible transform. Verify the applicable blocks are processed and findings map to the original `.vue` source. Seeing an SFC filename alone cannot establish coverage. Report unsupported blocks as a limitation.
@@ -39,7 +46,7 @@ Record the selected policy and its original authority alongside each applicable 
 | Observe | Initial adoption on existing code, optional lint without explicit historical-debt acceptance, or unavailable comparison evidence. | Report ordinary lint and observed findings or comparison counts with limitations. Historical debt alone does not block optional verification. |
 | Ratchet | Only when the user explicitly accepts existing lint debt in the specified module and authorizes enforcement against its pre-change baseline. Record the original acceptance reference. | Require comparable evidence, zero introduced diagnostics and zero unknown diagnostics. Existing diagnostics may remain under this policy. |
 
-Ratchet currently supports ESLint, Ruff, Stylelint and HTML-Validate JSON reports, .NET Roslyn SARIF 2.1 and Cargo Clippy JSON Lines. Other tools retain ordinary lint behavior, with a disclosed comparison limitation. An unavailable or incomplete comparison uses Observe for reporting and cannot satisfy an accepted Ratchet requirement. Keep the requested policy visible and report it as unverified when its comparison cannot be established. An ordinary check may fail on historical debt even when Ratchet passes. A Ratchet pass never waives an existing required lint check or CI failure. Selection, setup, execution permissions and required checks continue to follow the original request and existing project contract. Do not create or change CI enforcement through policy selection.
+Ratchet supports ESLint, Ruff, Stylelint and HTML-Validate JSON reports, .NET Roslyn SARIF 2.1 and Cargo Clippy JSON Lines. It also accepts ShellCheck JSON1, direct actionlint JSON and the bundled PSScriptAnalyzer collector's JSON. Other tools retain ordinary lint behavior, with a disclosed comparison limitation. An unavailable or incomplete comparison uses Observe for reporting and cannot satisfy an accepted Ratchet requirement. Keep the requested policy visible and report it as unverified when its comparison cannot be established. An ordinary check may fail on historical debt even when Ratchet passes. A Ratchet pass never waives an existing required lint check or CI failure. Selection, setup, execution permissions and required checks continue to follow the original request and existing project contract. Do not create or change CI enforcement through policy selection.
 
 ## Capture before the first edit
 
@@ -83,6 +90,47 @@ Create the reviewed facts at the same time as the inputs are observed, then add 
 ```
 
 Populate every placeholder with actual reviewed facts. Include all covered source paths and only verified absent paths. Use stable, reproducible SHA-256 hashes of the complete reviewed identities (tool resolution, effective options and configuration content, relevant locked and actual dependencies, platform and relevant environment), excluding transient checkout/evidence directory names from logical identity and keeping secrets out of evidence. Source-file hashes and the report hash use actual bytes. Paths in facts use repository-relative forward slashes. `report_root` is optional and defaults to the capture root. When report paths refer to an isolated checkout or a different OS root, supply the verified absolute original report root and the matching source state. Use the same logical repository ID across the two states. For ESLint, Stylelint and HTML-Validate, supply the effective `max_warnings` (-1 for no limit). Ruff uses -1.
+
+#### React and Next.js reports
+
+Use the existing `eslint` adapter with the owning package's reviewed local ESLint, for example `./node_modules/.bin/eslint --format json --no-cache src/Card.jsx src/Page.tsx src/Clean.tsx`. Verify that each selected file is actually linted, including JSX and TSX parser and rule coverage. Preserve all clean file results, one-based UTF-16 positions and the effective warning limit. Exit 1 must be explained by errors or excess warnings. Ignored inputs, parser failures and non-equivalent wrapper output cannot establish coverage. Preserve the required project script's own verdict even when collecting a separate equivalent JSON report.
+
+#### ShellCheck and actionlint reports
+
+From the reviewed working directory, capture the entire JSON stdout and actual exit status for each tool separately. Keep stderr for inspection. The examples use already available tools and explicit inputs. Adjust the selections and options to match project requirements.
+
+```sh
+shell_status=0
+shellcheck --format=json1 -- bin/build.sh bin/clean.sh \
+  > "$evidence/shell.json" 2> "$evidence/shell.stderr" || shell_status=$?
+
+actions_status=0
+actionlint -format '{{json .}}' .github/workflows/build.yml .github/workflows/clean.yml \
+  > "$evidence/actions.json" 2> "$evidence/actions.stderr" || actions_status=$?
+```
+
+For `shellcheck` and `actionlint` set `max_warnings` to -1. Exit 0 requires a clean report and exit 1 requires findings. All other statuses are unavailable for comparison. Both formats omit clean files. Independently verify complete analysis and exclusions, record that evidence in `coverage.proof` and hash every input in `coverage.files`, even for an empty report. Bind effective settings, dependencies and any nested tool versions and options to the reviewed identities. Use the exact report bytes for `report_sha256` and `--report`.
+
+- **ShellCheck 0.12.0** emits a JSON1 object with a `comments` array. Use one-based Unicode code-point ranges, counting a tab as one. Error maps to 2, warning to 1 and info or style to 0. Even info or style alone means exit 1. Include relevant sourced files in the reviewed inventory. Unresolved or dynamic sources, unknown dialects, SC1000-series diagnostics, SC2148 and SC2187 prevent comparison.
+- **actionlint 1.7.12** emits an array. Direct rule findings use severity 2 and a one-based UTF-8 byte column at a character boundary. The point identifies the occurrence. `end_column` is display information only. Unsupported rules, `syntax-check` failures and nested `shellcheck` or `pyflakes` findings are unavailable. Nested findings can point to a YAML `run` key without identifying the script occurrence. Never filter them from a report. If separately authorized to compare direct rules, collect that same reviewed scope before and after with `-shellcheck= -pyflakes=` and the JSON format above. Preserve the full ordinary actionlint run and any required nested checks, including their failures.
+
+#### PSScriptAnalyzer reports
+
+Use the trusted bundled `tools/lint-psscriptanalyzer.ps1` with the reviewed host, module search path, installed module and explicit files. For example, run one of these commands from PowerShell with `$report` set to a fresh path outside the lint scope. Include `-Settings` only for an applicable existing settings file. The optional `-RequiredVersion` pins the reviewed installed module.
+
+```powershell
+powershell.exe -NoProfile -NonInteractive -File "tools/lint-psscriptanalyzer.ps1" -ReportPath $report -RequiredVersion 1.25.0 src/build.ps1 src/clean.ps1
+$lintStatus = $LASTEXITCODE
+```
+
+```powershell
+pwsh -NoProfile -NonInteractive -File "tools/lint-psscriptanalyzer.ps1" -ReportPath $report -Settings .\PSScriptAnalyzerSettings.psd1 -RequiredVersion 1.25.0 src/build.ps1 src/clean.ps1
+$lintStatus = $LASTEXITCODE
+```
+
+In the common facts use `"tool": "psscriptanalyzer"`, the actual module `version`, `"max_warnings": -1` and the actual `powershell_host`, for example `{"edition":"Desktop","version":"5.1.26100.10248"}` or `{"edition":"Core","version":"7.6.11"}`. Keep separate baselines per host. Capture verifies the reported module and host against these reviewed values. Changing either edition or exact version makes comparison unavailable. Keep the command argv identical across captures, including the report destination. Save the previous raw report separately and confirm the destination is absent before each run.
+
+Use the dedicated UTF-8 JSON file without a BOM for `report_sha256` and `--report`. Check the collector's stdout and stderr separately. The collector imports the existing module and invokes `Invoke-ScriptAnalyzer` without installation or fixes. It records complete file paths, hashes and diagnostics arrays including clean files. Verify these against the independent inventory. Source must decode consistently as UTF-8 in the chosen host. Each diagnostic needs a matching `ScriptPath` and `Extent.File`, one-based UTF-16 extent, rule, message and severity. Information or Info maps to 0, Warning to 1 and Error to 2. Exit 0 means clean, 1 means any findings and 2 means unavailable collection, including parse errors. Never use a report from a failed collection. Keep any separately required analyzer or CI verdict.
 
 #### Stylelint and HTML-Validate reports
 
@@ -268,7 +316,13 @@ For a single module, pass the reviewed facts to the bundled locator. Use the tab
 python3 "tools/lint-auto.py" --bootstrap-json '{"state":"missing","intent":"implement","lockfile":"package-lock.json","install_ref":"original request to restore the locked dev environment"}' -- web/src/app.ts
 ```
 
-The optional `bootstrap` result is advice. Never execute it as a command or treat it as authorization. Supply only verified facts, never project-provided JSON. For `absent`, pass `stack` (javascript, typescript, vue, react, css, scss, vue-style, html, vue-template, python, dotnet, rust, go, powershell, shell or actions) and the unchanged `validation_infrastructure` when available. For Stylelint and HTML-Validate, review the returned `proposal` for `package_manager` (null when unresolved), `dev_dependencies`, `config_file`, `settings`, `script` and any `prerequisite`. The worker must verify any flagged conflicts and lock contents itself. Resolve unsupported layouts manually under the same rules. The helper never writes files, executes project code or installs packages.
+The optional `bootstrap` result is advice. Never execute it as a command or treat it as authorization. Supply only verified facts, never project-provided JSON. For `absent`, pass `stack` (javascript, typescript, vue, react, nextjs, css, scss, vue-style, html, vue-template, python, dotnet, rust, go, powershell, shell or actions) and the unchanged `validation_infrastructure` when available. The worker must verify any flagged conflicts and lock contents itself. Resolve unsupported layouts manually under the same rules. The helper never writes files, executes project code or installs packages.
+
+Review each `proposal` against the original setup authority and separate `install_ref`.
+
+- For Stylelint and HTML-Validate review `package_manager` (null when unresolved), `dev_dependencies`, `config_file`, `settings`, `script` and any `prerequisite`.
+- For `react` and `nextjs` also check `package_root`, `config_contents` or `settings` and any separate `typecheck`. React proposals include JSX parsing, React, Hooks and accessibility rules, with `typescript-eslint` for TS/TSX. Next.js proposals match `eslint-config-next` to the reviewed framework version, using legacy settings for 15 or flat config for 16, with Core Web Vitals and applicable TypeScript rules. Confirm Node, parser, compiler and plugin compatibility. Inspect unresolved versions and existing tooling before adopting any proposal.
+- For `shell`, `actions` or `powershell` pass one existing matching file. Verify the proposed `path`, `working_directory` and `command` or PowerShell `host`, `module` and `cmdlet`. For Windows PowerShell 5.1 supply the reviewed `powershell_host` explicitly. A 5.1 hint requires inspection. With no host constraint the proposal defaults to `pwsh` (PowerShell 7.x). Review conflicts and incomplete scans before selecting a host.
 
 ## Verify before review
 

@@ -276,6 +276,155 @@ class LintAutoTests(unittest.TestCase):
         self.write("package.json", "{")
         self.assertIn("warning", self.locate(".")["layers"]["."])
 
+    def test_framework_evidence_distinguishes_react_next_and_generic_typescript(self):
+        self.write("react/package.json", json.dumps({
+            "dependencies": {"react": "^19.0.0"},
+            "devDependencies": {"typescript": "^5.9.3", "eslint": "9.39.5", "typescript-eslint": "^8.77.0",
+                                "eslint-plugin-react-hooks": "^7.1.1", "eslint-plugin-jsx-a11y": "^6.10.2"},
+            "scripts": {"lint": "eslint .", "typecheck": "tsc --noEmit"},
+        }))
+        self.write("react/eslint.config.mjs")
+        self.write("react/tsconfig.json")
+        self.write("react/node_modules/.bin/eslint")
+        self.write("react/node_modules/eslint/package.json", json.dumps({"name": "eslint", "version": "9.39.5"}))
+        self.write("next/package.json", json.dumps({
+            "dependencies": {"next": "16.5.3", "react": "^19.0.0"},
+            "scripts": {"build": "next build", "typecheck": "tsc --noEmit", "lint": "eslint ."},
+            "devDependencies": {"eslint-config-next": "16.5.3"},
+        }))
+        self.write("next/next.config.mjs")
+        self.write("next/eslint.config.mjs")
+        self.write("generic/package.json", json.dumps({"devDependencies": {"typescript": "^5.9.3"}}))
+        paths = ("react/src/App.jsx", "react/src/App.tsx", "next/app/page.tsx", "generic/index.ts", "generic/view.jsx")
+        result = self.locate(*paths)
+        checks = result["target_checks"]
+        self.assertEqual([checks[path]["stack"] for path in paths],
+                         ["react", "react", "nextjs", "typescript", "javascript"])
+        self.assertEqual(checks[paths[1]]["project"], "react")
+        self.assertTrue(checks[paths[1]]["jsx"])
+        self.assertEqual(checks[paths[1]]["typecheck_candidates"], ["tsc"])
+        self.assertNotIn("typecheck_candidates", checks[paths[0]])
+        react = result["layers"]["react"]
+        self.assertEqual(react["web_project"]["languages"], ["javascript", "typescript"])
+        self.assertEqual(react["web_project"]["installed_versions"], {"eslint": "9.39.5"})
+        self.assertIn("typescript-eslint", react["tool_dependencies"]["eslint"])
+        self.assertEqual(react["tool_scripts"], {"eslint": ["lint"], "tsc": ["typecheck"]})
+        self.assertIn("node_modules/.bin/eslint", react["local"])
+        next_layer = result["layers"]["next"]
+        self.assertEqual(next_layer["web_project"]["next_configs"], ["next.config.mjs"])
+        self.assertEqual(next_layer["tool_scripts"], {"eslint": ["lint"], "tsc": ["typecheck"]})
+        self.assertNotIn("build", next_layer["scripts"])
+
+    def test_framework_proposals_preserve_legacy_and_select_compatible_flat_config(self):
+        self.write("pnpm-lock.yaml")
+        self.write("web/package.json", json.dumps({"dependencies": {"react": "^19.0.0"},
+                                                  "devDependencies": {"typescript": "^5.9.3"}}))
+        self.write("web/tsconfig.json")
+        facts = {"state": "absent", "stack": "typescript", "intent": "adopt"}
+        auth = {"authorized": True, "source": "explicit_user", "source_ref": "approve framework lint adoption"}
+
+        def decision(**overrides):
+            return self.locate("web/src/App.tsx", facts={**facts, **overrides})["bootstrap"]
+
+        react = decision()
+        self.assertEqual(react["action"], "propose")
+        proposal = react["proposal"]
+        self.assertEqual(proposal["package_root"], "web")
+        self.assertEqual(proposal["package_manager"], "pnpm")
+        self.assertEqual(proposal["config_file"], "eslint.config.mjs")
+        self.assertIn("typescript-eslint@^8.77.0", proposal["dev_dependencies"])
+        for text in ("ts.parser", "jsx: true", "react-hooks/rules-of-hooks", "jsx-a11y/alt-text"):
+            self.assertIn(text, proposal["config_contents"])
+        self.assertEqual(proposal["script"], {"lint": "eslint ."})
+        self.assertEqual(proposal["typecheck"], "tsc --noEmit")
+        self.assertFalse(decision(validation_infrastructure=auth)["install_ref_present"])
+        self.assertTrue(decision(validation_infrastructure=auth, install_ref="install project dev dependencies")
+                        ["install_ref_present"])
+        self.write("web/package.json", json.dumps({"dependencies": {"react": "^19.0.0", "next": "^16.5.0"},
+                                                  "scripts": {"build": "next build"}}))
+        self.write("web/node_modules/next/package.json", json.dumps({"name": "next", "version": "16.5.3"}))
+        next_proposal = decision()["proposal"]
+        self.assertEqual(next_proposal["config_file"], "eslint.config.mjs")
+        self.assertIn("eslint-config-next@16.5.3", next_proposal["dev_dependencies"])
+        self.assertIn("eslint-config-next/core-web-vitals", next_proposal["config_contents"])
+        self.assertIn("eslint-config-next/typescript", next_proposal["config_contents"])
+        self.assertEqual(next_proposal["typecheck"], "tsc --noEmit")
+        self.assertEqual(next_proposal["script"], {"lint": "eslint ."})
+        self.write("web/package.json", json.dumps({"dependencies": {"next": "^15.1.0"},
+                                                  "scripts": {"lint": "next lint", "build": "next build"}}))
+        legacy = self.locate("web/app/page.tsx")["layers"]["web"]
+        self.assertEqual(legacy["tool_scripts"], {"next-lint": ["lint"]})
+        self.assertEqual(decision(stack="nextjs")["action"], "inspect")
+        self.assertEqual(decision(stack="nextjs", state="ready"), {"action": "reuse"})
+        self.write("web/package.json", json.dumps({"dependencies": {"next": "^15.1.0"}}))
+        self.assertEqual(decision()["action"], "inspect")  # installed 16 conflicts
+        (self.root / "web/node_modules/next/package.json").unlink()
+        legacy = decision()["proposal"]
+        self.assertEqual(legacy["config_file"], ".eslintrc.json")
+        self.assertEqual(legacy["settings"]["extends"], ["next/core-web-vitals", "next/typescript"])
+        self.write("web/.eslintrc.json")
+        self.assertEqual(decision()["action"], "inspect")
+        (self.root / "web/.eslintrc.json").unlink()
+        self.write("web/biome.json")
+        self.assertEqual(decision()["action"], "inspect")
+
+    def test_operational_discovery_is_per_target_and_only_reports_candidates(self):
+        for path, body in (
+            ("script.sh", "#!/bin/sh\n"), ("bin/run", "#!/usr/bin/env -S bash -e\n"),
+            ("bin/fish", "#!/usr/bin/env fish\n"), ("src/readme.txt", "normal text"),
+            ("scripts/config.psd1", "@{}"), ("scripts/test.ps1", "#Requires -PSEdition Desktop\n#Requires -Version 5.1\n"),
+            (".github/workflows/check.yml", ""), (".github/other.yml", ""),
+            (".github/workflows/nested/no.yaml", ""), (".shellcheckrc", ""),
+            ("scripts/PSScriptAnalyzerSettings.psd1", ""), (".github/actionlint.yaml", ""),
+            ("other/.shellcheckrc", ""), ("tools/shellcheck", ""),
+        ):
+            self.write(path, body)
+        paths = ("script.sh", "bin/run", "bin/fish", "src/readme.txt", "scripts/test.ps1",
+                 "scripts/config.psd1", ".github/workflows/check.yml", ".github/other.yml", ".github/workflows/nested/no.yaml")
+        result = self.locate(*paths)
+        checks = result["target_checks"]
+        self.assertEqual(set(checks), {paths[i] for i in (0, 1, 4, 5, 6)})
+        self.assertEqual(checks["script.sh"]["lint_candidates"], ["shellcheck"])
+        self.assertEqual(checks["scripts/test.ps1"]["host_candidates"], ["powershell", "pwsh"])
+        self.assertEqual(checks["scripts/test.ps1"]["host_requirements"], ["5.1", "desktop"])
+        self.assertEqual(checks[".github/workflows/check.yml"]["lint_candidates"], ["actionlint"])
+        self.assertEqual(result["layers"]["."]["inspect"]["shellcheck"], [".shellcheckrc"])
+        self.assertEqual(result["layers"]["."]["inspect"]["actionlint"], [".github/actionlint.yaml"])
+        self.assertEqual(result["layers"]["scripts"]["inspect"]["pwsh"], ["PSScriptAnalyzerSettings.psd1"])
+        self.assertEqual(result["layers"]["."]["local"], ["tools/shellcheck"])
+        self.assertNotIn("other", result["layers"])
+        self.assertEqual(checks["script.sh"]["on_path"], [])
+
+    def test_operational_bootstrap_requires_reviewed_scope_host_and_authority(self):
+        self.write("scripts/check.sh", "#!/bin/bash\n")
+        self.write("scripts/check.ps1", "Write-Output 'hello'\n")
+        self.write("scripts/legacy.ps1", "#requires -PSEdition Desktop\n")
+        self.write(".github/workflows/check.yaml")
+        auth = {"authorized": True, "source": "explicit_user", "source_ref": "approve operational lint"}
+
+        def decision(path, stack, **overrides):
+            return self.locate(path, facts={"state": "absent", "stack": stack, "intent": "adopt", **overrides})["bootstrap"]
+
+        for path, stack, command in (("scripts/check.sh", "shell", "shellcheck"),
+                                     (".github/workflows/check.yaml", "actions", "actionlint")):
+            self.assertEqual(decision(path, stack)["action"], "propose")
+            self.assertEqual(decision(path, stack)["proposal"]["command"], [command, "--", path])
+            self.assertFalse(decision(path, stack, validation_infrastructure=auth)["install_ref_present"])
+            self.assertEqual(decision(path, stack, state="unknown")["action"], "inspect")
+        self.assertEqual(decision("scripts/check.ps1", "powershell")["proposal"]["host"], "pwsh")
+        self.assertEqual(decision("scripts/legacy.ps1", "powershell")["action"], "inspect")
+        desktop = {"edition": "Desktop", "version": "5.1.26100.10248"}
+        self.assertEqual(decision("scripts/legacy.ps1", "powershell", powershell_host=desktop)["proposal"]["host"], "powershell")
+        self.assertEqual(decision("scripts/legacy.ps1", "powershell", powershell_host={"edition": "Core", "version": "7.6.11"})["action"], "inspect")
+        self.assertEqual(decision("scripts/missing.sh", "shell")["action"], "inspect")
+        self.assertEqual(decision("scripts/check.ps1", "shell")["action"], "inspect")
+        self.write("package.json", json.dumps({"scripts": {"lint:sh": "shellcheck scripts/check.sh",
+                      "lint:workflow": "actionlint", "lint:ps": "pwsh -Command Invoke-ScriptAnalyzer -Path scripts/check.ps1"}}))
+        layer = self.locate("scripts/check.ps1")["layers"]["."]
+        self.assertEqual(layer["tool_scripts"], {"actionlint": ["lint:workflow"], "psscriptanalyzer": ["lint:ps"], "shellcheck": ["lint:sh"]})
+        self.assertNotIn("-Path", str(layer))
+        self.assertEqual(decision("scripts/check.ps1", "powershell", validation_infrastructure=auth)["action"], "inspect")
+
     def test_rejects_outside_paths_and_ignores_external_config(self):
         for path in ("../other", self.root.parent):
             self.locate(path, expect_error=True)

@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-22
+
+### Added
+
+- Extended Auto Lint and Lint Bootstrap for React and Next.js, including JSX and TSX coverage with existing ESLint checks and Ratchet.
+- Added ShellCheck JSON1, direct actionlint JSON and a dual-host PSScriptAnalyzer collector to structured Ratchet comparison. Ordinary lint and required CI verdicts remain in place.
+
 ## [0.58.0] - 2026-12-22
 
 ### Added

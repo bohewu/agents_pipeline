@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 import hashlib
+from itertools import accumulate
 import json
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
@@ -16,14 +17,22 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 import lint_ratchet_clippy
+import lint_ratchet_psscriptanalyzer
 import lint_ratchet_sarif
+import lint_ratchet_script
 import lint_ratchet_web
 
 
 COMPILER_TOOLS = ("dotnet", "clippy")
 WEB_TOOLS = ("stylelint", "html-validate")
+SCRIPT_TOOLS = ("shellcheck", "actionlint", "psscriptanalyzer")
 SEVERITIES = {"eslint": (1, 2), "stylelint": (1, 2), "html-validate": (1, 2),
-              "ruff": (2,), "dotnet": (0, 1), "clippy": (1,)}
+              "ruff": (2,), "dotnet": (0, 1), "clippy": (1,),
+              "shellcheck": (0, 1, 2), "actionlint": (2,), "psscriptanalyzer": (0, 1, 2)}
+ADAPTERS = {"dotnet": lint_ratchet_sarif.parse, "clippy": lint_ratchet_clippy.parse,
+            "stylelint": lint_ratchet_web.parse, "html-validate": lint_ratchet_web.parse,
+            "shellcheck": lint_ratchet_script.parse, "actionlint": lint_ratchet_script.parse,
+            "psscriptanalyzer": lint_ratchet_psscriptanalyzer.parse}
 
 
 class Unavailable(ValueError):
@@ -179,6 +188,9 @@ def reviewed_facts(facts):
                                                       "files": files, "absent": sorted(absent)}}
     if facts["tool"] in COMPILER_TOOLS:
         reviewed["compilation"] = reviewed_compilation(facts)
+    if facts["tool"] == "psscriptanalyzer":
+        lint_ratchet_psscriptanalyzer.validate_identity(facts, require)
+        reviewed["powershell_host"] = facts["powershell_host"]
     return reviewed
 
 
@@ -217,17 +229,29 @@ def source_evidence(root, facts):
             source = content.decode("utf-8-sig")
         except UnicodeError as error:
             raise Unavailable("Unsupported source encoding") from error
-        # JavaScript tools and Roslyn use UTF-16 columns. Ruff and Clippy use Unicode characters.
-        utf16 = facts["tool"] in ("eslint", "dotnet", *WEB_TOOLS)
+        # Ruff, Clippy and ShellCheck count code points. actionlint counts UTF-8 bytes.
+        utf16 = facts["tool"] in ("eslint", "dotnet", "psscriptanalyzer", *WEB_TOOLS)
         separator = r"\r\n|[\n\r]"
         if facts["tool"] == "eslint":
             separator = r"\r\n|[\n\r\u2028\u2029]"
         elif facts["tool"] == "dotnet":
             separator = r"\r\n|[\n\r\u0085\u2028\u2029]"
-        lines = re.split(separator, source)
-        sources[name] = {"sha256": expected, "lines": [
-            [digest(line.encode("utf-8")), len(line.encode("utf-16-le")) // 2 if utf16 else len(line)]
-            for line in lines]}
+        lines = []
+        columns = {}
+        for row, line in enumerate(re.split(separator, source), 1):
+            encoded = line.encode("utf-8")
+            length = len(line)
+            if utf16:
+                length = len(line.encode("utf-16-le")) // 2
+            elif facts["tool"] == "actionlint":
+                length = len(encoded)
+                if not line.isascii():
+                    # One-based starts and the position just beyond the last character.
+                    columns[row] = list(accumulate((len(ch.encode("utf-8")) for ch in line), initial=1))
+            lines.append([digest(encoded), length])
+        sources[name] = {"sha256": expected, "lines": lines}
+        if facts["tool"] == "actionlint":
+            sources[name]["utf8_columns"] = columns
     for name in facts["coverage"]["absent"]:
         require(not local_path(root, name).exists(), "Claimed absent source exists")
     return sources
@@ -307,6 +331,9 @@ def ruff_diagnostics(report, facts, sources):
 
 
 def check_exit_status(facts, diagnostics):
+    if facts["tool"] in SCRIPT_TOOLS:
+        require(facts["exit_status"] == int(bool(diagnostics)), "Lint exit status conflicts with structured diagnostics")
+        return
     if facts["tool"] in COMPILER_TOOLS:
         require(facts["exit_status"] == 0, "Compiler lint check did not complete successfully")
         return
@@ -332,13 +359,13 @@ def capture(root, facts, report_bytes):
         require(local_path(root, unit_path).is_file(), "Missing reviewed compilation project or manifest")
     require(digest(report_bytes) == facts["report_sha256"], "Report bytes do not match reviewed command output")
     sources = source_evidence(root, facts)
-    if facts["tool"] in (*COMPILER_TOOLS, *WEB_TOOLS):
-        if facts["tool"] in WEB_TOOLS:
-            parse = lint_ratchet_web.parse
-        else:
-            parse = lint_ratchet_sarif.parse if facts["tool"] == "dotnet" else lint_ratchet_clippy.parse
+    if facts["tool"] in ADAPTERS:
+        parse = ADAPTERS[facts["tool"]]
         diagnostics = parse(report_bytes, facts, sources, read_json=read_json,
                             report_path=report_path, diagnostic=diagnostic, require=require)
+        if facts["tool"] == "actionlint":
+            for source in sources.values():
+                del source["utf8_columns"]
     else:
         report = read_json(report_bytes)
         require(isinstance(report, list), "Expected complete structured lint report array")
@@ -446,6 +473,8 @@ def compare(baseline, current):
     differences = [name for name in identity if old[name] != new[name]]
     if old.get("compilation", {}).get("unit") != new.get("compilation", {}).get("unit"):
         differences.append("compilation.unit")
+    if old.get("powershell_host") != new.get("powershell_host"):
+        differences.append("powershell_host")
     old_sources, new_sources = baseline["sources"], current["sources"]
     removed = set(old_sources) - set(new_sources)
     added = set(new_sources) - set(old_sources)

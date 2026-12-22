@@ -350,6 +350,101 @@ class LintRatchetTests(unittest.TestCase):
         report = [eslint_file(path, [dict(message, fatal=False)])]
         self.capture("vue-parse", report, tool="eslint", files=(path,), exit_status=0, exit_code=2)
 
+    def test_eslint_react_next_jsx_and_tsx_use_the_same_inventory_and_occurrences(self):
+        files = ("src/Card.jsx", "src/page.tsx", "src/Clean.tsx")
+        for path in files:
+            self.write(path, "export default () => <img />;\n")
+        jsx = eslint_file(files[0], [eslint_message(rule="jsx-a11y/alt-text")])
+        tsx = eslint_file(files[1], [eslint_message(rule="@next/next/no-img-element", severity=1)])
+        clean = eslint_file(files[2], [])
+        baseline = self.capture("jsx", [jsx, tsx, clean], tool="eslint", files=files)
+        self.write(files[1], "// shifted\nexport default () => <img />;\n")
+        tsx = eslint_file(files[1], [dict(tsx["messages"][0], line=2, endLine=2)])
+        shifted = self.capture("tsx", [jsx, tsx, clean], tool="eslint", files=files)
+        self.compare(baseline, shifted, exit_code=0, counts=(2, 0, 0, 0))
+        self.capture("tsx-missing", [jsx, tsx], tool="eslint", files=files, exit_code=2)
+
+    def test_shellcheck_and_actionlint_coordinates_exit_status_and_clean_inputs(self):
+        for tool in ("shellcheck", "actionlint"):
+            with self.subTest(tool=tool):
+                if tool == "shellcheck":
+                    files = ("src/app.sh", "src/clean.sh")
+                    line = " \tprintf '😀 %s' $name"
+                    self.write(files[1], "#!/bin/bash\ntrue\n")
+                    finding = {"file": files[0], "line": 1, "column": 17, "endLine": 1, "endColumn": 22,
+                               "level": "info", "code": 2086, "message": "Double quote to prevent globbing."}
+                    report, clean = {"comments": [finding]}, {"comments": []}
+                    invalid = {"comments": [dict(finding, endColumn=23)]}
+                    expected_length = 21
+                else:
+                    files = ("src/app.yml", "src/clean.yml")
+                    line = "      - run: echo '😀 ${{ github.invalid }}'"
+                    self.write(files[1], "name: clean\n")
+                    finding = {"filepath": files[0], "line": 1, "column": 29, "end_column": 52,
+                               "kind": "expression", "message": "Unknown property", "snippet": line}
+                    report, clean = [finding], []
+                    invalid = [dict(finding, column=21)]  # Inside the emoji's UTF-8 encoding.
+                    expected_length = len(line.encode())
+                options = {"tool": tool, "files": files}
+                self.write(files[0], line + "\n")
+                baseline = self.capture(tool, report, **options)
+                snapshot = json.loads(baseline[0].read_bytes())
+                self.assertEqual(set(snapshot["sources"]), set(files))
+                self.assertEqual(snapshot["sources"][files[0]]["lines"][0][1], expected_length)
+                self.assertNotIn("utf8_columns", str(snapshot))
+                self.assertNotIn(line, str(snapshot))
+                self.assertEqual(snapshot["diagnostics"][0]["end"], [1, 22] if tool == "shellcheck" else None)
+                self.capture(tool + "-invalid", invalid, **options, exit_code=2)
+                self.capture(tool + "-zero", report, **options, exit_status=0, exit_code=2)
+                self.capture(tool + "-one", clean, **options, exit_code=2)
+                self.capture(tool + "-failed", clean, **options, exit_status=2, exit_code=2)
+                self.capture(tool + "-limit", report, **options, overrides={"max_warnings": 0}, exit_code=2)
+                self.write(files[0], "# inserted\n" + line + "\n")
+                finding["line"] = 2
+                if tool == "shellcheck":
+                    finding["endLine"] = 2
+                shifted = self.capture(tool + "-shifted", report, **options)
+                result = self.compare(baseline, shifted, exit_code=0, counts=(1, 0, 0, 0))
+                self.assertEqual(result["ordinary_lint"]["current"], {"status": "fail", "exit_status": 1})
+                self.write(files[0], (self.root / files[1]).read_text(encoding="utf-8"))
+                resolved = self.capture(tool + "-clean", clean, **options, exit_status=0)
+                self.compare(baseline, resolved, exit_code=0, counts=(0, 0, 1, 0))
+                self.compare(resolved, shifted, exit_code=1, counts=(0, 1, 0, 0))
+
+    def test_psscriptanalyzer_host_is_required_and_part_of_snapshot_identity(self):
+        files = ("src/test.ps1", "src/clean.ps1")
+        self.write(files[0], "\ufeff'😀'; Write-Host 'hello'\n")
+        self.write(files[1], "Write-Output 'hello'\n")
+        path = r"C:\repo\src\test.ps1"
+        record = {"ScriptPath": path, "RuleName": "PSAvoidUsingWriteHost", "Message": "Avoid Write-Host",
+                  "Severity": "Information", "Extent": {"File": path, "StartLineNumber": 1,
+                  "StartColumnNumber": 7, "EndLineNumber": 1, "EndColumnNumber": 25}}
+        results = [{"path": path, "sha256": sha((self.root / files[0]).read_bytes()), "diagnostics": [record]},
+                   {"path": r"C:\repo\src\clean.ps1", "sha256": sha((self.root / files[1]).read_bytes()),
+                    "diagnostics": []}]
+        desktop = {"edition": "Desktop", "version": "5.1.26100.10248"}
+        identity = {"powershell_host": desktop, "version": "1.25.0"}
+        report = {**identity, "complete": True, "files": results}
+        options = {"tool": "psscriptanalyzer", "files": files}
+        facts = {**identity, "report_root": r"C:\repo"}
+        baseline = self.capture("desktop", report, **options, overrides=facts)
+        snapshot = json.loads(baseline[0].read_bytes())
+        self.assertEqual(snapshot["facts"]["powershell_host"], desktop)
+        self.assertEqual(snapshot["sources"][files[0]]["lines"][0][1], 24)
+        self.assertEqual(snapshot["diagnostics"][0]["severity"], 0)
+        result = self.compare(baseline, baseline, exit_code=0, counts=(1, 0, 0, 0))
+        self.assertEqual(result["ordinary_lint"]["current"], {"status": "fail", "exit_status": 1})
+        self.capture("ps-zero", report, **options, overrides=facts, exit_status=0, exit_code=2)
+        for host in ({"edition": "Core", "version": "7.6.11"}, {**desktop, "version": "5.1.26100.1"}):
+            changed = self.capture(host["version"], dict(report, powershell_host=host), **options,
+                                   overrides=dict(facts, powershell_host=host))
+            result = self.compare(baseline, changed, exit_code=2, counts=(0, 0, 0, 2))
+            self.assertIn("powershell_host", result["evidence_limitations"][0])
+        del snapshot["facts"]["powershell_host"]
+        invalid = self.artifacts / "missing-host.json"
+        invalid.write_text(json.dumps(snapshot), encoding="utf-8")
+        self.compare(baseline, (invalid, sha(invalid.read_bytes())), exit_code=2, counts=(0, 0, 0, 1))
+
     def test_web_cli_snapshots_and_ordinary_exits(self):
         css = "/*😀*/a{color:#zz}"
         html = "😀<img>"
