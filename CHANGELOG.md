@@ -6,6 +6,12 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-22
+
+### Added
+
+- Added Roslyn .NET SARIF 2.1 and Rust Clippy JSONL lint support, with compilation-unit evidence and shared Ratchet comparison.
+
 ## [0.56.0] - 2026-12-22
 
 ### Added

@@ -35,7 +35,7 @@ Record the selected policy and its original authority alongside each applicable 
 | Observe | Initial adoption on existing code, optional lint without explicit historical-debt acceptance, or unavailable comparison evidence. | Report ordinary lint and observed findings or comparison counts with limitations. Historical debt alone does not block optional verification. |
 | Ratchet | Only when the user explicitly accepts existing lint debt in the specified module and authorizes enforcement against its pre-change baseline. Record the original acceptance reference. | Require comparable evidence, zero introduced diagnostics and zero unknown diagnostics. Existing diagnostics may remain under this policy. |
 
-Ratchet currently supports ESLint and Ruff structured reports. Other tools retain ordinary lint behavior, with a disclosed comparison limitation. An unavailable or incomplete comparison uses Observe for reporting and cannot satisfy an accepted Ratchet requirement. Keep the requested policy visible and report it as unverified when its comparison cannot be established. An ordinary check may fail on historical debt even when Ratchet passes. A Ratchet pass never waives an existing required lint check or CI failure. Selection, setup, execution permissions and required checks continue to follow the original request and existing project contract. Do not create or change CI enforcement through policy selection.
+Ratchet currently supports ESLint and Ruff structured reports, .NET Roslyn SARIF 2.1 and Cargo Clippy JSON Lines. Other tools retain ordinary lint behavior, with a disclosed comparison limitation. An unavailable or incomplete comparison uses Observe for reporting and cannot satisfy an accepted Ratchet requirement. Keep the requested policy visible and report it as unverified when its comparison cannot be established. An ordinary check may fail on historical debt even when Ratchet passes. A Ratchet pass never waives an existing required lint check or CI failure. Selection, setup, execution permissions and required checks continue to follow the original request and existing project contract. Do not create or change CI enforcement through policy selection.
 
 ## Capture before the first edit
 
@@ -79,6 +79,69 @@ Create the reviewed facts at the same time as the inputs are observed, then add 
 ```
 
 Populate every placeholder with actual reviewed facts; include all covered source paths and only verified absent paths. Use stable, reproducible SHA-256 hashes of the complete reviewed identities (tool resolution, effective options and configuration content, relevant locked and actual dependencies, platform and relevant environment), excluding transient checkout/evidence directory names from logical identity and keeping secrets out of evidence. Source-file hashes and the report hash use actual bytes. Paths in facts use repository-relative forward slashes; `report_root` is optional and defaults to the capture root. When report paths refer to an isolated checkout or a different OS root, supply the verified absolute original report root and the matching source state. Use the same logical repository ID across the two states. For ESLint, supply its effective `max_warnings` (-1 for no limit); Ruff uses -1.
+
+#### Compiler reports
+
+For compiler tools use `"tool": "dotnet"` or `"tool": "clippy"`, `"max_warnings": -1`, and all the common fields above. Capture requires an actual successful process exit status of 0, a complete fresh report for exactly one reviewed compilation unit and evidence that the relevant compiler and analyzers completed. Review the complete stdout, stderr and any build diagnostics. Failed or incomplete builds, analyzer or generator failures, ambiguous units, unsupported or external diagnostic locations and stale or unproven source coverage make comparison unavailable. A nonzero process status remains visible as an ordinary lint failure.
+
+Add a `compilation` object with `complete: true`, a nonempty `proof` describing reviewed successful compilation and coverage, and a `unit` object containing the precise identity below. The existing `coverage` object still independently describes all covered source files (including clean files) and verified absent paths. The report alone cannot establish this inventory. The exact reviewed unit and tool, command argv, scope, configuration, dependency and environment identities must match across snapshots. The proof describes the particular observed run and may differ between runs.
+
+For a C# project, the unit has these four fields, with a repository-relative `.csproj` path inside scope and the actual evaluated target framework, configuration and platform.
+
+```json
+{
+  "complete": true,
+  "proof": "<reviewed successful single project/TFM build and evaluated source coverage>",
+  "unit": {
+    "project": "src/Example/Example.csproj",
+    "target_framework": "net10.0",
+    "configuration": "Debug",
+    "platform": "AnyCPU"
+  }
+}
+```
+
+Use one fresh, isolated SARIF file per project/target framework. For an applicable reviewed SDK and already restored dependencies, a single-target project can use the following command from its project directory, with the report path outside lint scope. The encoded comma passes the SARIF version to the compiler through MSBuild. This form was verified with the .NET SDK 10.0.303 on Windows.
+
+```sh
+lint_status=0
+dotnet build Example.csproj --no-restore --no-incremental "-p:ErrorLog=$evidence/compilation.sarif%2cversion=2.1" > "$evidence/before.stdout" 2> "$evidence/before.stderr" || lint_status=$?
+```
+
+Record the actual command, including any options required to select a specific TFM, configuration and platform. Ensure the invocation produces exactly one fresh Roslyn C# SARIF 2.1 run for that unit. The report may identify the compiler as Microsoft.CodeAnalysis.CSharp or by its localized Microsoft (R) Visual C# driver name. If invocation records exist, they must establish success. Inspect evaluated MSBuild `Compile` items and actual compiler inputs, including linked and generated sources where applicable. Resolve all supported diagnostic locations to the reviewed repository files and source hashes. UTF-8 source is supported with Roslyn's UTF-16 column convention. Source-backed warning and note diagnostics (including configured CA, IDE, compiler and third-party rules) are retained as severity 1 and 0 respectively. External, generated or missing source locations without stable reviewed in-scope files, multiple output runs, unreviewed project-reference builds or incomplete evaluated inputs cannot establish comparable evidence.
+
+Keep the actual compiler report bytes. Because the command argv forms part of the stable comparison identity, reuse the same reviewed report destination for baseline and current commands only after moving or retaining the previous report elsewhere and verifying that the destination is absent before each run. A distinct fresh file must be produced each time. Review project targets and dependencies before building. No restore, installation or change to project settings is authorized through this capture.
+
+For Cargo Clippy the unit has these seven fields, with a repository-relative `Cargo.toml` path inside scope, the actual package name, target name, target kind list, sorted unique list of enabled features (empty if none), effective target triple and profile.
+
+```json
+{
+  "complete": true,
+  "proof": "<reviewed successful single Cargo unit and complete compiler source coverage>",
+  "unit": {
+    "manifest": "src/example/Cargo.toml",
+    "package": "example",
+    "target_name": "example",
+    "target_kind": ["lib"],
+    "features": [],
+    "target_triple": "x86_64-unknown-linux-gnu",
+    "profile": "dev"
+  }
+}
+```
+
+For an applicable reviewed library target with a locally available locked dependency environment, an equivalent example from the package directory is
+
+```sh
+lint_status=0
+cargo clippy --lib --locked --offline --message-format=json > "$evidence/before.report.jsonl" 2> "$evidence/before.stderr" || lint_status=$?
+```
+
+Select the intended package, target, features, triple and profile as needed, preserving effective lint settings and collecting their actual identity. Verify the matching Cargo compiler artifact and the single final successful `build-finished` record, and confirm the warnings are from that unit. Review the actual full Rust source inventory, including clean files, modules, conditional inputs and relevant inclusions, and prove that compilation or cache reuse represents the current reviewed inputs and diagnostics. Use a fresh isolated target directory when necessary and clean up task-created build artifacts, preserving existing user artifacts. UTF-8 source-backed warnings use Unicode-character columns and one supported primary span (severity 1). Foreign compiler diagnostics, generated or macro-expansion locations without supported stable evidence, ambiguous artifacts or missing successful completion make comparison unavailable. The example assumes the dependencies and selected toolchain are already available. No downloads, changes to manifests or lockfiles, or installations are authorized.
+
+For both compiler formats record the pre-run hashes, completed compilation and report proof, digest of the full raw report and actual exit status in the facts JSON. Use the same capture and compare commands below, passing the respective SARIF file or JSON Lines file as `--report`. Preserve the original frozen baseline path and SHA-256 through changes, repairs and resume.
+
+#### Capture and compare example
 
 For example, after inspecting the complete inventory and recording the pre-run facts in `"$evidence/before.facts.json"`, from the repository root run the reviewed command below. Here `evidence` is an existing run-local or temporary directory outside the lint scope. Use the actual selected command and verify the pre-run input evidence before capture.
 

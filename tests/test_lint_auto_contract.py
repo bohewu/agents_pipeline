@@ -139,6 +139,14 @@ class LintAutoContractTest(unittest.TestCase):
             "zero introduced diagnostics and zero unknown diagnostics",
             "report_sha256", "--baseline-sha256", "--current-sha256",
             "A Ratchet pass never waives an existing required lint check or CI failure",
+            ".NET Roslyn SARIF 2.1 and Cargo Clippy JSON Lines",
+            "actual successful process exit status of 0",
+            '"project":', '"target_framework":', '"configuration":', '"platform":',
+            '"manifest":', '"package":', '"target_name":', '"target_kind":',
+            '"features":', '"target_triple":', '"profile":',
+            "--no-restore --no-incremental", "%2cversion=2.1",
+            "--locked --offline --message-format=json",
+            "including clean files", "single final successful",
         ):
             self.assertIn(phrase, protocol)
         with tempfile.TemporaryDirectory() as tmp:
@@ -153,6 +161,11 @@ class LintAutoContractTest(unittest.TestCase):
             self.assertEqual(sync.returncode, 0, sync.stderr or sync.stdout)
             helper = target / "tools/lint-ratchet.py"
             self.assertEqual(helper.read_bytes(), (REPO_ROOT / "tools/lint-ratchet.py").read_bytes())
+            for adapter in ("lint_ratchet_sarif.py", "lint_ratchet_clippy.py"):
+                self.assertEqual((helper.parent / adapter).read_bytes(), (REPO_ROOT / "tools" / adapter).read_bytes())
+            cli = subprocess.run([sys.executable, str(helper), "--help"], cwd=target,
+                                 capture_output=True, text=True, timeout=10)
+            self.assertEqual(cli.returncode, 0, cli.stderr or cli.stdout)
             projected_protocol = (target / PROTOCOL).read_text(encoding="utf-8")
             self.assertIn(helper.as_posix(), projected_protocol)
             self.assertIn("same immutable baseline", (target / "agents/orchestrator-pipeline.md").read_text(encoding="utf-8"))

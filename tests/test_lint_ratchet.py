@@ -30,6 +30,33 @@ def eslint_file(path, messages):
             "fixableErrorCount": 0, "fixableWarningCount": 0, "source": "do not preserve raw source"}
 
 
+def dotnet_report(*rows, level="warning"):
+    results = [
+        {"ruleId": "CA1822", "level": level, "message": {"text": "Make static"},
+         "locations": [{"physicalLocation": {"artifactLocation": {"uri": "src/app.cs"},
+                         "region": {"startLine": row, "startColumn": 6, "endColumn": 7}}}]}
+        for row in rows
+    ]
+    return {"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "Microsoft (R) Visual C# 編譯器"}},
+                                        "results": results}]}
+
+
+def clippy_report(*rows, finished=True):
+    identity = {"package_id": "path+file:///repo/src#example@0.1.0", "manifest_path": "src/Cargo.toml",
+                "target": {"name": "example", "kind": ["lib"], "src_path": "src/lib.rs"}}
+    records = [
+        {"reason": "compiler-message", **identity,
+         "message": {"level": "warning", "message": "Unnecessary operation", "code": {"code": "clippy::identity_op"},
+                     "spans": [{"file_name": "src/lib.rs", "is_primary": True, "line_start": row,
+                                "line_end": row, "column_start": 5, "column_end": 6}]}}
+        for row in rows
+    ]
+    records.append({"reason": "compiler-artifact", **identity, "features": [], "fresh": False})
+    if finished:
+        records.append({"reason": "build-finished", "success": True})
+    return b"".join(json.dumps(record).encode() + b"\n" for record in records)
+
+
 class LintRatchetTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -86,6 +113,132 @@ class LintRatchetTests(unittest.TestCase):
         if counts is not None:
             self.assertEqual(result["counts"], dict(zip(("existing", "introduced", "resolved", "unknown"), counts)))
         return result
+
+    def compiler_unit(self, tool):
+        if tool == "dotnet":
+            return {"project": "src/Example.csproj", "target_framework": "net10.0",
+                    "configuration": "Debug", "platform": "AnyCPU"}
+        return {"manifest": "src/Cargo.toml", "package": "example", "target_name": "example",
+                "target_kind": ["lib"], "features": [], "target_triple": "x86_64-unknown-linux-gnu",
+                "profile": "dev"}
+
+    def prepare_compiler(self, tool):
+        if tool == "dotnet":
+            files = ("src/app.cs", "src/clean.cs")
+            self.write("src/Example.csproj", "<Project />")
+        else:
+            files = ("src/lib.rs", "src/clean.rs")
+            self.write("src/Cargo.toml", "[package]\nname = \"example\"\n")
+        self.write(files[0], "// 😀x\n")
+        self.write(files[1], "// clean\n")
+        return files
+
+    def compiler_capture(self, name, tool, report, files, **kwargs):
+        overrides = {"compilation": {"complete": True, "proof": "reviewed successful unit and coverage",
+                                     "unit": self.compiler_unit(tool)}}
+        overrides.update(kwargs.pop("overrides", {}))
+        exit_status = kwargs.pop("exit_status", 0)
+        return self.capture(name, report, tool=tool, files=files, exit_status=exit_status,
+                            overrides=overrides, **kwargs)
+
+    def test_compiler_clean_shifted_repeated_and_resolved_occurrences(self):
+        for tool, report in (("dotnet", dotnet_report), ("clippy", clippy_report)):
+            with self.subTest(tool=tool):
+                files = self.prepare_compiler(tool)
+                clean = self.compiler_capture(tool + "-clean", tool, report(), files)
+                baseline = self.compiler_capture(tool + "-baseline", tool, report(1, 1), files)
+                baseline_bytes = baseline[0].read_bytes()
+                snapshot = json.loads(baseline_bytes)
+                self.assertEqual(snapshot["facts"]["compilation"]["unit"], self.compiler_unit(tool))
+                self.assertEqual(set(snapshot["sources"]), set(files))
+                self.assertEqual(snapshot["sources"][files[0]]["lines"][0][1], 6 if tool == "dotnet" else 5)
+                self.compare(clean, baseline, exit_code=1, counts=(0, 2, 0, 0))
+                self.write(files[0], "// inserted\n// 😀x\n")
+                compilation = {"complete": True, "proof": "reviewed later successful run",
+                               "unit": self.compiler_unit(tool)}
+                shifted = self.compiler_capture(tool + "-shifted", tool, report(2, 2), files,
+                                                overrides={"compilation": compilation})
+                self.compare(baseline, shifted, exit_code=0, counts=(2, 0, 0, 0))
+                introduced = self.compiler_capture(tool + "-introduced", tool, report(2, 2, 2), files)
+                result = self.compare(baseline, introduced, exit_code=1, counts=(2, 1, 0, 0))
+                self.assertEqual(result["ordinary_lint"]["current"], {"status": "pass", "exit_status": 0})
+                resolved = self.compiler_capture(tool + "-resolved", tool, report(2), files)
+                self.compare(baseline, resolved, exit_code=0, counts=(1, 0, 1, 0))
+                self.assertEqual(baseline[0].read_bytes(), baseline_bytes)
+                missing_clean = self.compiler_capture(tool + "-missing-clean", tool, report(2), files[:1])
+                self.compare(baseline, missing_clean, exit_code=2, counts=(0, 0, 0, 3))
+
+    def test_compiler_unit_mismatch_and_invalid_completion_or_coverage(self):
+        for tool, report, changed in (("dotnet", dotnet_report, {"configuration": "Release"}),
+                                      ("clippy", clippy_report, {"target_triple": "aarch64-unknown-linux-gnu"})):
+            with self.subTest(tool=tool):
+                files = self.prepare_compiler(tool)
+                baseline = self.compiler_capture(tool + "-unit", tool, report(1), files)
+                compilation = {"complete": True, "proof": "reviewed complete alternate unit",
+                               "unit": {**self.compiler_unit(tool), **changed}}
+                different = self.compiler_capture(tool + "-different", tool, report(1), files,
+                                                  overrides={"compilation": compilation})
+                result = self.compare(baseline, different, exit_code=2, counts=(0, 0, 0, 2))
+                self.assertIn("compilation.unit", result["evidence_limitations"][0])
+                for index, facts in enumerate((None, {**compilation, "complete": False},
+                                                {**compilation, "proof": ""},
+                                                {**compilation, "unit": {}},
+                                                {**compilation, "unit": {**compilation["unit"], "extra": True}})):
+                    self.compiler_capture(f"{tool}-invalid-unit-{index}", tool, report(1), files,
+                                          overrides={"compilation": facts}, exit_code=2)
+                self.compiler_capture(tool + "-incomplete-coverage", tool, report(1), files,
+                                      coverage_overrides={"complete": False}, exit_code=2)
+                self.compiler_capture(tool + "-stale-source", tool, report(1), files,
+                                      coverage_overrides={"files": {files[0]: sha(b"stale")}}, exit_code=2)
+                self.compiler_capture(tool + "-malformed", tool, b"{", files, exit_code=2)
+                result = self.compiler_capture(tool + "-failed", tool, report(), files,
+                                               exit_status=1, exit_code=2)
+                self.assertEqual(result["ordinary_lint"], {"status": "fail", "exit_status": 1})
+                unit_path = "project" if tool == "dotnet" else "manifest"
+                for index, path in enumerate(("../external.csproj", "outside/Example.csproj", "src/missing.csproj")
+                                             if tool == "dotnet" else
+                                             ("../Cargo.toml", "outside/Cargo.toml", "src/missing/Cargo.toml")):
+                    invalid = {**compilation, "unit": {**self.compiler_unit(tool), unit_path: path}}
+                    self.compiler_capture(f"{tool}-invalid-path-{index}", tool, report(1), files,
+                                          overrides={"compilation": invalid}, exit_code=2)
+
+    def test_dotnet_notes_and_compiler_failure(self):
+        tool = "dotnet"
+        files = self.prepare_compiler(tool)
+        note = self.compiler_capture("note", tool, dotnet_report(1, level="note"), files)
+        self.assertEqual(json.loads(note[0].read_bytes())["diagnostics"][0]["severity"], 0)
+        self.compare(note, note, exit_code=0, counts=(1, 0, 0, 0))
+        warning = self.compiler_capture("warning", tool, dotnet_report(1), files)
+        self.compare(note, warning, exit_code=1, counts=(0, 1, 1, 0))
+        incomplete = dotnet_report()
+        incomplete["runs"][0]["invocations"] = [{"executionSuccessful": False}]
+        self.compiler_capture("incomplete-build", tool, incomplete, files, exit_code=2)
+
+    def test_clippy_incomplete_stream_and_noncanonical_features(self):
+        tool = "clippy"
+        files = self.prepare_compiler(tool)
+        self.compiler_capture("missing-completion", tool, clippy_report(1, finished=False), files, exit_code=2)
+        for index, features in enumerate((["z", "a"], ["a", "a"], "a")):
+            compilation = {"complete": True, "proof": "reviewed successful unit",
+                           "unit": {**self.compiler_unit(tool), "features": features}}
+            self.compiler_capture(f"bad-features-{index}", tool, clippy_report(), files,
+                                  overrides={"compilation": compilation}, exit_code=2)
+
+    def test_compiler_snapshot_revalidates_unit_and_supported_severity(self):
+        for tool, report in (("dotnet", dotnet_report), ("clippy", clippy_report)):
+            with self.subTest(tool=tool):
+                files = self.prepare_compiler(tool)
+                baseline = self.compiler_capture(tool + "-valid-snapshot", tool, report(1), files)
+                for name in ("missing-unit", "bad-severity"):
+                    snapshot = json.loads(baseline[0].read_bytes())
+                    if name == "missing-unit":
+                        del snapshot["facts"]["compilation"]
+                    else:
+                        snapshot["diagnostics"][0]["severity"] = 2
+                    data = json.dumps(snapshot).encode()
+                    path = self.artifacts / f"{tool}-{name}.snapshot.json"
+                    path.write_bytes(data)
+                    self.compare(baseline, (path, sha(data)), exit_code=2, counts=(0, 0, 0, 1))
 
     def test_ruff_unchanged_shifted_repeated_and_fresh_baseline(self):
         baseline = self.capture("before", [ruff(), ruff()])

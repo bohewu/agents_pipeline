@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture reviewed ESLint/Ruff evidence and compare immutable snapshots (Python 3.10+)."""
+"""Capture reviewed lint evidence and compare immutable snapshots (Python 3.10+)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,17 @@ import json
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import sys
+
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+import lint_ratchet_clippy
+import lint_ratchet_sarif
+
+
+COMPILER_TOOLS = ("dotnet", "clippy")
+SEVERITIES = {"eslint": (1, 2), "ruff": (2,), "dotnet": (0, 1), "clippy": (1,)}
 
 
 class Unavailable(ValueError):
@@ -82,11 +93,40 @@ def ordinary(exit_status=None):
     return {"status": "pass" if exit_status == 0 else "fail", "exit_status": exit_status}
 
 
+def reviewed_compilation(facts):
+    compilation = facts.get("compilation")
+    require(isinstance(compilation, dict) and set(compilation) == {"complete", "proof", "unit"}
+            and compilation["complete"] is True and nonempty(compilation["proof"]),
+            "Missing reviewed complete compilation proof")
+    unit = compilation["unit"]
+    require(isinstance(unit, dict), "Missing reviewed compilation unit")
+    dotnet = facts["tool"] == "dotnet"
+    strings = ("project", "target_framework", "configuration", "platform") if dotnet else (
+        "manifest", "package", "target_name", "target_triple", "profile")
+    lists = () if dotnet else ("target_kind", "features")
+    require(set(unit) == set(strings + lists)
+            and all(nonempty(unit[name]) and "\x00" not in unit[name] for name in strings),
+            "Invalid reviewed compilation unit identity")
+    manifest = unit["project" if dotnet else "manifest"]
+    path = relative_path(manifest)
+    require(in_scope(manifest, facts["scope"])
+            and (path.suffix == ".csproj" if dotnet else path.name == "Cargo.toml"),
+            "Invalid scoped compilation project or manifest")
+    for name in lists:
+        values = unit[name]
+        require(isinstance(values, list) and all(nonempty(value) and "\x00" not in value for value in values)
+                and len(set(values)) == len(values), "Invalid reviewed compilation unit list")
+    if not dotnet:
+        require(bool(unit["target_kind"]) and unit["features"] == sorted(unit["features"]),
+                "Invalid target kind or noncanonical compilation features")
+    return compilation
+
+
 def reviewed_facts(facts):
     require(isinstance(facts, dict), "Expected reviewed evidence object")
     for name in ("repository", "version"):
         require(nonempty(facts.get(name)), f"Missing reviewed {name}")
-    require(facts.get("tool") in ("eslint", "ruff"), "Unsupported lint tool")
+    require(facts.get("tool") in ("eslint", "ruff", *COMPILER_TOOLS), "Unsupported lint tool")
     command = facts.get("command")
     require(isinstance(command, list) and command and all(nonempty(arg) for arg in command),
             "Missing reviewed command argv")
@@ -96,6 +136,8 @@ def reviewed_facts(facts):
         require(is_digest(facts.get(name)), f"Missing or invalid reviewed {name}")
     require(integer(facts.get("exit_status")) and facts["exit_status"] in (0, 1),
             "Unsupported lint exit status")
+    if facts["tool"] in COMPILER_TOOLS:
+        require(facts["exit_status"] == 0, "Compiler lint check did not complete successfully")
     max_warnings = facts.get("max_warnings", -1)
     require(integer(max_warnings, -1) and (facts["tool"] == "eslint" or max_warnings == -1),
             "Invalid effective ESLint warning limit")
@@ -121,13 +163,16 @@ def reviewed_facts(facts):
         names = [name.casefold() for name in [*files, *absent]]
         require(len(set(names)) == len(names), "Ambiguous Windows source paths")
     # Persist only the reviewed inputs used by this contract.
-    return {"repository": facts["repository"], "tool": facts["tool"], "version": facts["version"],
+    reviewed = {"repository": facts["repository"], "tool": facts["tool"], "version": facts["version"],
             "command": command, "working_directory": facts["working_directory"], "scope": facts["scope"],
             "configuration_sha256": facts["configuration_sha256"], "dependencies_sha256": facts["dependencies_sha256"],
             "environment_sha256": facts["environment_sha256"], "report_sha256": facts["report_sha256"],
             "exit_status": facts["exit_status"], "max_warnings": max_warnings,
             "report_root": report_root, "coverage": {"complete": True, "proof": coverage["proof"],
                                                       "files": files, "absent": sorted(absent)}}
+    if facts["tool"] in COMPILER_TOOLS:
+        reviewed["compilation"] = reviewed_compilation(facts)
+    return reviewed
 
 
 def report_path(raw, facts):
@@ -165,12 +210,16 @@ def source_evidence(root, facts):
             source = content.decode("utf-8-sig")
         except UnicodeError as error:
             raise Unavailable("Unsupported source encoding") from error
-        # ESLint positions use UTF-16 code units; Ruff positions use Unicode characters.
-        eslint = facts["tool"] == "eslint"
-        separator = r"\r\n|[\n\r\u2028\u2029]" if eslint else r"\r\n|[\n\r]"
+        # ESLint and Roslyn use UTF-16 columns; Ruff and Clippy use Unicode characters.
+        utf16 = facts["tool"] in ("eslint", "dotnet")
+        separator = r"\r\n|[\n\r]"
+        if facts["tool"] == "eslint":
+            separator = r"\r\n|[\n\r\u2028\u2029]"
+        elif facts["tool"] == "dotnet":
+            separator = r"\r\n|[\n\r\u0085\u2028\u2029]"
         lines = re.split(separator, source)
         sources[name] = {"sha256": expected, "lines": [
-            [digest(line.encode("utf-8")), len(line.encode("utf-16-le")) // 2 if eslint else len(line)]
+            [digest(line.encode("utf-8")), len(line.encode("utf-16-le")) // 2 if utf16 else len(line)]
             for line in lines]}
     for name in facts["coverage"]["absent"]:
         require(not local_path(root, name).exists(), "Claimed absent source exists")
@@ -251,6 +300,9 @@ def ruff_diagnostics(report, facts, sources):
 
 
 def check_exit_status(facts, diagnostics):
+    if facts["tool"] in COMPILER_TOOLS:
+        require(facts["exit_status"] == 0, "Compiler lint check did not complete successfully")
+        return
     errors = sum(item["severity"] == 2 for item in diagnostics)
     warnings = len(diagnostics) - errors
     limit = facts["max_warnings"]
@@ -263,12 +315,21 @@ def capture(root, facts, report_bytes):
     facts = reviewed_facts({"report_root": str(root), **facts})
     for directory in (facts["scope"], facts["working_directory"]):
         require(local_path(root, directory).is_dir(), "Missing reviewed scope or working directory")
+    if facts["tool"] in COMPILER_TOOLS:
+        unit = facts["compilation"]["unit"]
+        unit_path = unit["project"] if facts["tool"] == "dotnet" else unit["manifest"]
+        require(local_path(root, unit_path).is_file(), "Missing reviewed compilation project or manifest")
     require(digest(report_bytes) == facts["report_sha256"], "Report bytes do not match reviewed command output")
-    report = read_json(report_bytes)
-    require(isinstance(report, list), "Expected complete structured lint report array")
     sources = source_evidence(root, facts)
-    parse = eslint_diagnostics if facts["tool"] == "eslint" else ruff_diagnostics
-    diagnostics = parse(report, facts, sources)
+    if facts["tool"] in COMPILER_TOOLS:
+        parse = lint_ratchet_sarif.parse if facts["tool"] == "dotnet" else lint_ratchet_clippy.parse
+        diagnostics = parse(report_bytes, facts, sources, read_json=read_json,
+                            report_path=report_path, diagnostic=diagnostic, require=require)
+    else:
+        report = read_json(report_bytes)
+        require(isinstance(report, list), "Expected complete structured lint report array")
+        parse = eslint_diagnostics if facts["tool"] == "eslint" else ruff_diagnostics
+        diagnostics = parse(report, facts, sources)
     check_exit_status(facts, diagnostics)
     diagnostics.sort(key=lambda item: (item["path"], item["rule"], item["identity"], item["start"], item["end"] or []))
     return {"snapshot_version": 1, "facts": facts, "sources": sources, "diagnostics": diagnostics}
@@ -296,8 +357,8 @@ def load_snapshot(path, expected):
     for item in diagnostics:
         require(isinstance(item, dict) and nonempty(item.get("path")) and item["path"] in sources
                 and nonempty(item.get("rule")) and is_digest(item.get("identity"))
-                and integer(item.get("severity"), 1) and item["severity"] in (1, 2)
-                and (facts["tool"] == "eslint" or item["severity"] == 2), "Invalid snapshot diagnostic")
+                and integer(item.get("severity")) and item["severity"] in SEVERITIES[facts["tool"]],
+                "Invalid snapshot diagnostic")
         position(item.get("start"), sources[item["path"]])
         if item.get("end") is not None:
             position(item["end"], sources[item["path"]])
@@ -369,6 +430,8 @@ def compare(baseline, current):
     identity = ("repository", "tool", "version", "command", "working_directory", "scope",
                 "configuration_sha256", "dependencies_sha256", "environment_sha256", "max_warnings")
     differences = [name for name in identity if old[name] != new[name]]
+    if old.get("compilation", {}).get("unit") != new.get("compilation", {}).get("unit"):
+        differences.append("compilation.unit")
     old_sources, new_sources = baseline["sources"], current["sources"]
     removed = set(old_sources) - set(new_sources)
     added = set(new_sources) - set(old_sources)
@@ -440,7 +503,7 @@ def main():
     capture_parser = commands.add_parser("capture", help="Capture reviewed complete output and source fingerprints")
     capture_parser.add_argument("--root", type=Path, default=Path.cwd(), help="Checkout containing the reviewed sources")
     capture_parser.add_argument("--facts", type=Path, required=True, help="Reviewed command, identity and coverage JSON")
-    capture_parser.add_argument("--report", type=Path, required=True, help="Unmodified structured stdout from the reviewed command")
+    capture_parser.add_argument("--report", type=Path, required=True, help="Unmodified structured report from the reviewed command")
     capture_parser.add_argument("--output", type=Path, required=True, help="New snapshot (exclusive creation)")
     compare_parser = commands.add_parser("compare", help="Compare two captured snapshots without modifying either")
     for side in ("baseline", "current"):
