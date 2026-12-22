@@ -475,6 +475,7 @@ Stage 1 — Problem Spec (@specifier)
 
 Stage 2 — Flow Task Split (@flow-splitter)
 - Forward the Lint Bootstrap decision and original authority for the affected implementation task to the splitter.
+  Forward the per-module lint policy and original acceptance reference in the existing handoff.
 - Produce AT MOST 5 tasks.
 - Include the shared initial-strong routing handoff context described in the
   reasoning dispatch protocol. It stays outside `task-list.json`; the splitter
@@ -537,8 +538,10 @@ Stage 3 — Dispatch & Execution
   - `operational_retry_limit`, the rule that the first implementation/content attempt is free, and the no-progress/failure-signature stop conditions
   - Artifact output contract (below)
 - For implementation and permitted repair handoffs, pass `protocols/LINT_AUTO.md` and its discovery context to the assigned worker.
+  Before the first implementation dispatch, arrange applicable pre-edit baseline capture in existing run-local evidence before any task edit or Lint Bootstrap mutation, including in-scope user changes. Serialize shared-root capture, edits and verification.
   Within the existing task, verify its actual changed modules after implementation and any repair, before review. Reuse unchanged valid lint evidence, including on resume.
   Assign Lint Bootstrap only to the implementation owner before verification. Pass the module state, original setup authority and separate install permission. Recheck on resume.
+  Pass the selected policy, original acceptance reference and same immutable baseline path and SHA-256 to each implementation and repair handoff, including on resume. Refresh current evidence when inputs change; missing or unverifiable baseline evidence uses Observe with disclosure and cannot satisfy Ratchet. Return ordinary lint exit verdict, comparison outcome, occurrence counts and limitations.
 - For visible frontend UI implementation or polish tasks, include `skills/frontend-aesthetic-director/SKILL.md` in the handoff when relevant. If `ui-ux-workflow` output or wireframes are present, treat them as upstream source of truth rather than asking the executor to redesign the flow.
 - For each task handoff, include status instructions: executors may return semantic updates only for their assigned task and their own agent attempt; the orchestrator serializes those deltas through the neutral status CLI. Executors should request standalone heartbeats only for genuinely long-running active work, keep them coarse (roughly no more than once per 15 seconds unless semantic/resource/cleanup state changes), and reflect cleanup state before reporting success.
 - For any `process`, `server`, or `browser` task, include explicit cleanup expectations in the handoff.
@@ -598,6 +601,7 @@ If primary_output is implementation:
 
 - If `review_mode = on`, dispatch `@reviewer` after Stage 4 synthesis and before any handoff/kanban/commit helpers.
 - Before review, including on resume, use current Stage 3 lint evidence; address any verification gaps only through the existing task and within its bounds.
+  Include the selected policy, original acceptance reference, immutable baseline/current references, ordinary lint exit verdict, comparison outcome, occurrence counts and limitations in reviewer and re-review handoffs.
 - Reviewer handoff MUST use `mode = ad_hoc` and include explicit review targets: changed files/artifacts, task outputs/evidence, ProblemSpec plus task `trace_ids`, each task's unchanged `validation_infrastructure` authorization, explicit non-goals or out-of-scope constraints when supplied, and the required verification. For legacy input, include the reconciliation to the original request or pre-workflow repository evidence and normalized false authorization instead of demanding absent fields. Derivative DoD or `workflow_suggested` checks are not independent blocking authority.
 - Resolve the initial reviewer and single re-review independently through the reasoning dispatch protocol. Ordinary review uses the centrally projected effort for the saved reviewer configuration. Only `--review=max`, a material high-consequence security/data-integrity review, or reviewer reasoning recovery may request `max`; generic risk alone does not. Reviewer models never uplift. If `review_reasoning_effort = max`, pass exact reviewer-only `explicit_effort = max`: adaptive requests and verifies it, shadow records it without applying it, and inherit conflicts. It remains ordinary deep review, not certification. No non-review role receives this override.
 - Persist the reviewer result to `<run_output_dir>/flow/review-report.json`.

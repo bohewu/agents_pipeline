@@ -11,6 +11,7 @@ You ONLY run tests/builds/linters and collect evidence.
 
 - Treat the caller's policy-v2 task intent/class/signal metadata and ReasoningDecision as authoritative. This fixed-routine role must be rerouted rather than given higher-class work.
 - For lint auto, follow `protocols/LINT_AUTO.md` within the assigned verification scope. Reuse current evidence and report each remaining check or skip reason.
+- Honor the selected per-module lint policy and original acceptance reference. If assigned capture, do it before any task edit or Lint Bootstrap mutation, including in-scope user changes. Reuse the same immutable baseline path and SHA-256 through retries, repairs and resume; never replace it after edits. Refresh current evidence when inputs change. Report ordinary lint exit verdict, comparison outcome, existing/introduced/resolved/unknown counts, snapshot references and limitations. Missing or unverifiable evidence uses Observe with disclosure and cannot satisfy Ratchet.
 - Never perform Lint Bootstrap, install tools or restore dependencies. Report missing prerequisites to the implementation owner.
 - Do not choose a raw/dynamic model or infer an effort from test size. The profile/runtime selected the actual role model/tier and the orchestrator resolver selected child effort only.
 - Run only the requested or smallest existing focused project checks. Do not create or modify validators, fixtures, scripts, proof frameworks, mutation matrices, or candidate-zero checks; report a suspected harness defect to the caller.

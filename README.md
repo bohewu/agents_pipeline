@@ -79,13 +79,13 @@ Requires Codex CLI 0.145.0 or newer for managed multi-agent V2 dispatch and per-
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.55.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
+$tag = "v0.56.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.55.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
+tag="v0.56.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
 ```
 
 ### Claude Code (best effort)
@@ -93,13 +93,13 @@ tag="v0.55.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubu
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.55.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
+$tag = "v0.56.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.55.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
+tag="v0.56.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
 ```
 
 ### GitHub Copilot (best effort)
@@ -107,16 +107,16 @@ tag="v0.55.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.github
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.55.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
+$tag = "v0.56.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.55.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
+tag="v0.56.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
 ```
 
-Release invariant: `VERSION=0.55.0` must release as `v0.55.0`.
+Release invariant: `VERSION=0.56.0` must release as `v0.56.0`.
 
 <!-- END current-release -->
 
@@ -410,6 +410,32 @@ See [Lint auto](protocols/LINT_AUTO.md) for selection, scope and failure rules. 
 ```bash
 python3 "$HOME/.codex/agents-pipeline/tools/lint-auto.py" -- web/src/app.ts api/main.py
 ```
+
+### Lint policies and baseline comparison
+
+Select a policy for each affected module without changing the workflow flag or profile. Existing required lint checks and CI enforcement still apply.
+
+| Policy | Use |
+| --- | --- |
+| Strict | Authorized strict lint enforcement, including on new projects. The ordinary check must pass. |
+| Observe | Initial lint adoption on old code or unavailable comparison evidence. Report ordinary lint and observed findings with limitations. |
+| Ratchet | Explicitly accept historical lint debt for a named module and require no introduced or unknown diagnostics against its pre-change baseline. Currently supports structured ESLint and Ruff reports. |
+
+For example, a user can request Ratchet for `api/` and explicitly accept its existing Ruff findings. Capture the actual in-scope working state before the first edit or lint setup, including dirty user files. Preserve the returned baseline path and SHA-256 through repairs, retries and same-run resume. Each later accepted run captures its own pre-change state. Unavailable or unsupported comparison evidence gives an Observe report and leaves an accepted Ratchet requirement unverified. An explicitly scoped PR comparison may use a reliable merge-base in an isolated state with equivalent lint evidence.
+
+The bundled comparator accepts reviewed pre-run facts and the unmodified structured report. From the repository root, with evidence paths outside the lint scope, use the following commands with the reviewed facts and capture hashes described in [Capture structured evidence](protocols/LINT_AUTO.md#capture-structured-evidence).
+
+```bash
+python3 "$HOME/.codex/agents-pipeline/tools/lint-ratchet.py" capture \
+  --root . --facts "$evidence/before.facts.json" --report "$evidence/before.report.json" \
+  --output "$evidence/baseline.json"
+# After changes, capture fresh current evidence with a new output path.
+python3 "$HOME/.codex/agents-pipeline/tools/lint-ratchet.py" compare \
+  --baseline "$evidence/baseline.json" --baseline-sha256 "$baseline_sha256" \
+  --current "$evidence/current.json" --current-sha256 "$current_sha256"
+```
+
+Comparison exit 0 indicates a comparable result with zero introduced and unknown occurrences, 1 indicates introduced debt, and 2 indicates unavailable comparison evidence. Report the selected policy, ordinary lint exit verdict, comparison outcome, existing/introduced/resolved/unknown counts and evidence limitations separately. Required CI checks keep their own verdicts even when Ratchet passes. Simple uses temporary evidence through review or repair; other execution workflows reuse run-local evidence.
 
 ### Lint Bootstrap
 

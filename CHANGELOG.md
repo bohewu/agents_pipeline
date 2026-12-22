@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-22
+
+### Added
+
+- Added per-module Strict, Observe and opt-in Ratchet lint policies, with pre-change baseline capture and structured ESLint and Ruff comparison for explicitly accepted historical debt.
+- Execution workflows preserve baseline evidence through verification, repair and resume while retaining existing required checks and CI verdicts.
+
 ## [0.55.0] - 2026-12-22
 
 ### Added

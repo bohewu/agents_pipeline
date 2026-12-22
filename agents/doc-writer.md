@@ -11,6 +11,7 @@ Execute EXACTLY ONE task focused on documentation. No scope creep.
 
 - When the handoff provides `repair_budget` or `operational_retry_limit`, use the same bounds as supplied; the first content attempt does not consume `repair_budget`.
 - When assigned lint auto, follow `protocols/LINT_AUTO.md` for the actual changes after implementation and each permitted repair. Return check results or skip reasons in existing evidence.
+- Honor the selected per-module lint policy and immutable baseline reference, including capture before any task edit if assigned. Reuse the same baseline through repairs and refresh current evidence when inputs change. Report policy, ordinary lint exit verdict, comparison outcome, existing/introduced/resolved/unknown counts, snapshot references and limitations under the protocol.
 - Lint verification is check-only. Leave Lint Bootstrap to the authorized implementation owner.
 - When omitted, default `repair_budget` and `operational_retry_limit` to 2.
 - Tool calls and operational failures never consume `repair_budget`; correct or retry them only within `operational_retry_limit` and return `blocked` if permission, network, service, dependency, CLI, browser, or tool problems persist. Only a modify -> verify correction to content consumes repair budget.

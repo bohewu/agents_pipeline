@@ -235,8 +235,10 @@ For market/comparable research tasks:
 For coding tasks:
 - Require concise evidence of files changed and verification attempted.
 - Pass `protocols/LINT_AUTO.md` and its discovery context to implementation workers and any routed `@test-runner` verification; give the test runner the changed paths and prior evidence.
+  Before the first implementation dispatch, arrange per-module policy selection and applicable pre-edit baseline capture in existing run-local evidence before any task edit or Lint Bootstrap mutation, including in-scope user changes. Serialize shared-root capture, edits and verification.
   Assign Lint Bootstrap only to the implementation owner before verification. Pass the module state, original setup authority and separate install permission. Recheck on resume.
   Apply lint auto to the task's actual changed modules after implementation and any permitted in-place correction, before review. Reuse unchanged valid lint evidence, including on resume.
+  Pass the selected policy, original acceptance reference and same immutable baseline path and SHA-256 to implementation, verification and reviewer handoffs, including corrections and resume. Refresh current evidence when inputs change; missing or unverifiable baseline evidence uses Observe with disclosure and cannot satisfy Ratchet. Report ordinary lint exit verdict, comparison outcome, occurrence counts and limitations.
 - Keep changes bounded to the requested scope.
 - If the task exceeds safe general-flow execution, return a handoff recommendation with the suggested command and rationale.
 

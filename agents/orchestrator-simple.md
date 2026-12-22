@@ -173,6 +173,7 @@ gates remain blocked on this surface.
    After target and profile checks, on entry and any continuation, read `protocols/LINT_AUTO.md` for read-only discovery in in-scope repositories only.
 2. Split the request into the fewest useful subagent work items.
    Preserve whether each blocking item comes from the user request, an existing repository contract, or evidenced necessary compatibility. Do not dispatch assumptions as required work.
+   Before the first implementation dispatch, arrange per-module lint policy selection and applicable pre-edit baseline capture under `protocols/LINT_AUTO.md` in the existing handoff, before any task edit or Lint Bootstrap mutation. Capture the actual working state, including in-scope user changes. Serialize shared-root capture, edits and verification. Use temporary evidence and existing notes only; retain the immutable baseline path and SHA-256 for all attempts, including Adaptive wrapper review and repair, then clean up at terminal completion.
 3. Prefer at most 6 total work items. If more are needed, group related work.
 4. Dispatch independent work items in batches capped by `max_parallel`.
 5. Dispatch dependent work sequentially and pass prior results into later prompts.
@@ -194,6 +195,7 @@ gates remain blocked on this surface.
     Assign Lint Bootstrap only to the implementation owner before verification. Pass the module state, original setup authority and separate install permission. Recheck on resume.
     Apply lint auto to the task's actual changed modules after implementation and any permitted repair, before review or re-review, including Adaptive's wrapper.
     Reuse unchanged valid lint evidence.
+    Pass the selected policy, original acceptance reference and same immutable baseline reference to every implementation, test runner and reviewer handoff, including any permitted repair or continuation. Refresh current evidence when inputs change; missing or unverifiable baseline evidence uses Observe with disclosure and cannot satisfy Ratchet. Include ordinary lint exit verdict, comparison outcome, occurrence counts and limitations in existing evidence and review.
 13. Use `@reviewer` only for explicit review requests or high-risk changed targets; reviewer handoffs MUST include `mode = ad_hoc`, explicit review targets, scoped requirements, explicit non-goals or out-of-scope constraints when supplied, and required verification.
 14. Pass validation-infrastructure authorization explicitly; omit or false means the worker cannot create or expand it, and no failed check or reviewer can add that authority later.
 

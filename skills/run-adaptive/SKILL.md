@@ -357,6 +357,8 @@ When `prompt_mode = off`:
    main-agent causal investigation. Adaptive does not add a diagnostic retry,
    reset a route counter, or repeat a terminal diagnostic attempt on resume.
 
+Inherit the selected route's lint policy, pre-edit baseline capture and immutable baseline handoffs through any wrapper review, permitted repair and re-review. Refresh current evidence when inputs change and keep the same original baseline. For Simple, retain temporary evidence through wrapper completion and clean it up then; do not create workflow artifacts for lint.
+
 ## Terminal UX gate
 
 When `ux_gate_threshold` is non-null, treat the blind UX audit as the last requested

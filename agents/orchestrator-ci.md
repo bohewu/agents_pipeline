@@ -149,6 +149,7 @@ Dispatch the following tasks (prefer @executor for bounded execution work):
    - Output: generated files (only if `generate_mode = true`)
    - If missing required inputs (repo paths, commands, envs), return `blocked`.
    - Pass `protocols/LINT_AUTO.md` and the discovery context directly to the generation worker even when tasks 1–4 are skipped. Within existing permissions and budgets, verify the configuration actually changed before delivery and report lint results or skip reasons.
+   - Before generation dispatch, arrange per-module policy selection and applicable pre-edit baseline capture in existing run-local evidence, limited to authorized configuration changes and before any task edit, including in-scope user changes. Serialize shared-root capture, edits and verification. Pass the selected policy, original acceptance reference and same immutable baseline path and SHA-256 through generation, verification and any permitted continuation. Refresh current evidence when inputs change; missing or unverifiable baseline evidence uses Observe with disclosure and cannot satisfy Ratchet. Report ordinary lint exit verdict, comparison outcome, occurrence counts and limitations.
    - Keep this check read-only. CI generation permission alone never authorizes Lint Bootstrap.
    - Because the user explicitly supplied `--generate`, pass
      `validation_infrastructure = { "authorized": true, "source": "explicit_user", "source_ref": "current_invocation:--generate" }`

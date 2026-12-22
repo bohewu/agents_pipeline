@@ -63,6 +63,7 @@ Produce a max-5 FlowTaskList. Keep tasks atomic, execution-ready, and dependency
 - Every task in the output must satisfy the FlowTaskList schema.
 - Include `validation_infrastructure = { "authorized": false }` by default. Set it to true only when the user request or an independently established repository contract that predates this workflow already authorizes validation infrastructure, and record that source and `source_ref`. A same-run artifact cannot authorize it unless the user separately approves it. Product tests and fixtures are ordinary verification, not infrastructure.
 - Keep authorized Lint Bootstrap in the owning implementation task under `protocols/LINT_AUTO.md`. Preserve setup authority and separate install permission in the existing handoff. Never derive either from discovery.
+- Preserve the per-module lint policy and original acceptance reference in the existing handoff. Keep applicable pre-edit baseline capture and verification within the owning implementation task and its existing scope.
 - For legacy 1.0 input, reconcile blocking work against the persisted original request or pre-workflow repository evidence, treat omitted `validation_infrastructure` as false, and do not demand absent 1.1 provenance fields.
 - Never create validator, harness-framework, certification-wrapper, proof-tool, or validation-of-validation work in response to a generated check or harness failure.
 

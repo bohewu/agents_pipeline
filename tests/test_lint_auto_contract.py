@@ -16,6 +16,7 @@ EXECUTION_SECTIONS = {
 }
 PLANNING_WORKFLOWS = ("spec", "analysis", "ux", "committee", "ci", "modernize")
 WORKFLOWS = (*EXECUTION_SECTIONS, *PLANNING_WORKFLOWS)
+WORKERS = ("executor", "generalist", "doc-writer", "peon", "test-runner", "reviewer")
 
 
 def section(text: str, start: str, end: str) -> str:
@@ -35,6 +36,10 @@ class LintAutoContractTest(unittest.TestCase):
         source = {
             name: (REPO_ROOT / f"agents/orchestrator-{name}.md").read_text(encoding="utf-8")
             for name in WORKFLOWS
+        }
+        source_workers = {
+            name: (REPO_ROOT / f"agents/{name}.md").read_text(encoding="utf-8")
+            for name in WORKERS
         }
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "codex"
@@ -61,7 +66,96 @@ class LintAutoContractTest(unittest.TestCase):
                 )["developer_instructions"]
                 for name in WORKFLOWS
             }
+            exported_workers = {
+                name: tomllib.loads(
+                    (target / f"agents/{name}.toml").read_text(encoding="utf-8")
+                )["developer_instructions"]
+                for name in WORKERS
+            }
         cls.definitions = ((PROTOCOL, source), ((REPO_ROOT / PROTOCOL).as_posix(), exported))
+        cls.worker_definitions = (source_workers, exported_workers)
+
+    def test_pre_edit_capture_and_immutable_reference(self) -> None:
+        for protocol, definitions in self.definitions:
+            for workflow, bounds in EXECUTION_SECTIONS.items():
+                with self.subTest(workflow=workflow, protocol=protocol):
+                    handoff = section(definitions[workflow], *bounds)
+                    capture = (
+                        section(definitions[workflow], "2. Split the request", "3. Prefer")
+                        if workflow == "simple" else handoff
+                    )
+                    self.assertIn("Before the first implementation dispatch", capture)
+                    self.assertIn("before any task edit or Lint Bootstrap mutation", capture)
+                    self.assertIn("in-scope user changes", capture)
+                    self.assertIn("Serialize shared-root capture, edits and verification", capture)
+                    self.assertIn("selected policy", handoff)
+                    self.assertIn("original acceptance reference", handoff)
+                    self.assertIn("same immutable baseline", handoff)
+                    self.assertIn("Refresh current evidence when inputs change", handoff)
+                    self.assertIn("uses Observe with disclosure and cannot satisfy Ratchet", handoff)
+                    self.assertIn("ordinary lint exit verdict", handoff)
+                    self.assertIn("comparison outcome, occurrence counts and limitations", handoff)
+                    self.assertIn("temporary evidence" if workflow == "simple" else "run-local evidence", capture)
+            with self.subTest(protocol=protocol):
+                self.assertIn("then clean up at terminal completion", definitions["simple"])
+                self.assertIn("Never invent a pre-edit baseline in test-only mode", definitions["pipeline"])
+                self.assertIn("immutable baseline/current references", definitions["flow"])
+                self.assertIn("Stage 6 reviewer and re-review handoffs", definitions["pipeline"])
+                generate = section(definitions["ci"], "5) **generate**", "If `generate_mode = false`")
+                self.assertIn("Before generation dispatch", generate)
+                self.assertIn("limited to authorized configuration changes and before any task edit", generate)
+                self.assertIn("same immutable baseline path and SHA-256", generate)
+                self.assertIn("Planning stays read-only", definitions["modernize"])
+        adaptive = (REPO_ROOT / "skills/run-adaptive/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("pre-edit baseline capture and immutable baseline handoffs", adaptive)
+        self.assertIn("retain temporary evidence through wrapper completion and clean it up then", adaptive)
+
+    def test_worker_and_review_policy_evidence(self) -> None:
+        for workers in self.worker_definitions:
+            for role, body in workers.items():
+                with self.subTest(role=role):
+                    self.assertIn("immutable", body)
+                    self.assertIn("ordinary lint exit verdict", body)
+                    self.assertIn("comparison outcome", body)
+                    self.assertIn("existing/introduced/resolved/unknown counts", body)
+                    self.assertIn("limitations", body)
+            self.assertIn("before any task edit or Lint Bootstrap mutation", workers["executor"])
+            self.assertIn("never replace it after edits", workers["test-runner"])
+            self.assertIn("zero introduced and unknown occurrences", workers["reviewer"])
+            self.assertIn("Preserve existing required lint and CI verdicts", workers["reviewer"])
+
+    def test_policy_and_capture_protocol_survives_support_projection(self) -> None:
+        protocol = (REPO_ROOT / PROTOCOL).read_text(encoding="utf-8")
+        for phrase in (
+            "| Strict |", "| Observe |", "| Ratchet |",
+            "explicitly accepts existing lint debt in the specified module",
+            "cannot satisfy an accepted Ratchet requirement",
+            "Never reconstruct a baseline from an already modified task state",
+            "A subsequent separately accepted run captures a fresh baseline",
+            "PR merge-base only when comparison to that PR is explicitly authorized",
+            "without switching, resetting, stashing or otherwise modifying the user's checkout",
+            "never append an absence claim after edits",
+            "Test-only verification may compare with an existing valid baseline",
+            "zero introduced diagnostics and zero unknown diagnostics",
+            "report_sha256", "--baseline-sha256", "--current-sha256",
+            "A Ratchet pass never waives an existing required lint check or CI failure",
+        ):
+            self.assertIn(phrase, protocol)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "support"
+            sync = subprocess.run(
+                [
+                    sys.executable, "scripts/sync-runtime-support.py",
+                    "--source-root", str(REPO_ROOT), "--target-root", str(target),
+                ],
+                cwd=REPO_ROOT, capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(sync.returncode, 0, sync.stderr or sync.stdout)
+            helper = target / "tools/lint-ratchet.py"
+            self.assertEqual(helper.read_bytes(), (REPO_ROOT / "tools/lint-ratchet.py").read_bytes())
+            projected_protocol = (target / PROTOCOL).read_text(encoding="utf-8")
+            self.assertIn(helper.as_posix(), projected_protocol)
+            self.assertIn("same immutable baseline", (target / "agents/orchestrator-pipeline.md").read_text(encoding="utf-8"))
 
     def test_initialization_discovers_after_target_and_profile_checks(self) -> None:
         for protocol, definitions in self.definitions:

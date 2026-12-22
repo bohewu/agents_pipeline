@@ -1,0 +1,212 @@
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+RATCHET = Path(__file__).resolve().parents[1] / "tools/lint-ratchet.py"
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def ruff(path="src/app.py", row=1, rule="F821", message="Undefined name `x`"):
+    return {"filename": path, "code": rule, "message": message,
+            "location": {"row": row, "column": 1}, "end_location": {"row": row, "column": 2},
+            "cell": None}
+
+
+def eslint_message(line=1, rule="no-unused-vars", message="Unused variable", severity=2):
+    return {"ruleId": rule, "message": message, "severity": severity, "line": line, "column": 1,
+            "endLine": line, "endColumn": 2, "messageId": "unusedVar"}
+
+
+def eslint_file(path, messages):
+    return {"filePath": path, "messages": messages, "errorCount": sum(m["severity"] == 2 for m in messages),
+            "warningCount": sum(m["severity"] == 1 for m in messages), "fatalErrorCount": 0,
+            "fixableErrorCount": 0, "fixableWarningCount": 0, "source": "do not preserve raw source"}
+
+
+class LintRatchetTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.artifacts = Path(tmp.name)
+        self.root = self.artifacts / "repo"
+        self.root.mkdir()
+        self.write("src/app.py", "x()\n")
+        self.write("src/clean.py", "pass\n")
+
+    def write(self, name, content):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def cli(self, *args, exit_code):
+        process = subprocess.run([sys.executable, str(RATCHET), *map(str, args)], capture_output=True,
+                                 text=True, timeout=10)
+        self.assertEqual(process.returncode, exit_code, process.stdout + process.stderr)
+        return json.loads(process.stdout)
+
+    def capture(self, name, report, *, tool="ruff", files=("src/app.py", "src/clean.py"),
+                absent=(), exit_status=1, exit_code=0, overrides=None, coverage_overrides=None):
+        report_path = self.artifacts / (name + ".report.json")
+        report_bytes = json.dumps(report).encode() if not isinstance(report, bytes) else report
+        report_path.write_bytes(report_bytes)
+        facts = {"repository": "test repository", "tool": tool, "version": "reviewed version",
+                 "command": [tool, "structured", "src"], "working_directory": ".", "scope": "src",
+                 "exit_status": exit_status, "configuration_sha256": sha(b"config"),
+                 "dependencies_sha256": sha(b"deps"), "environment_sha256": sha(b"environment"),
+                 "report_sha256": sha(report_bytes), "coverage": {"complete": True, "proof": "reviewed lint inventory",
+                                  "files": {path: sha((self.root / path).read_bytes()) for path in files},
+                                  "absent": list(absent)}}
+        facts["coverage"].update(coverage_overrides or {})
+        facts.update(overrides or {})
+        facts_path = self.artifacts / (name + ".facts.json")
+        facts_path.write_text(json.dumps(facts), encoding="utf-8")
+        output = self.artifacts / (name + ".snapshot.json")
+        result = self.cli("capture", "--root", self.root, "--facts", facts_path, "--report", report_path,
+                          "--output", output, exit_code=exit_code)
+        if exit_code:
+            self.assertEqual(result["status"], "unavailable")
+            self.assertTrue(result["evidence_limitations"])
+            return result
+        self.assertEqual(result["status"], "captured")
+        self.assertEqual(result["sha256"], sha(output.read_bytes()))
+        return output, result["sha256"]
+
+    def compare(self, baseline, current, *, exit_code, counts=None):
+        result = self.cli("compare", "--baseline", baseline[0], "--baseline-sha256", baseline[1],
+                          "--current", current[0], "--current-sha256", current[1], exit_code=exit_code)
+        self.assertEqual(result["comparison"], {0: "pass", 1: "fail", 2: "unavailable"}[exit_code])
+        self.assertEqual(result["comparable"], exit_code != 2)
+        if counts is not None:
+            self.assertEqual(result["counts"], dict(zip(("existing", "introduced", "resolved", "unknown"), counts)))
+        return result
+
+    def test_ruff_unchanged_shifted_repeated_and_fresh_baseline(self):
+        baseline = self.capture("before", [ruff(), ruff()])
+        before_bytes = baseline[0].read_bytes()
+        snapshot = json.loads(before_bytes)
+        self.assertEqual(set(snapshot["sources"]), {"src/app.py", "src/clean.py"})
+        self.assertNotIn("Undefined name", before_bytes.decode())
+        self.assertNotIn("x()", before_bytes.decode())
+        same = self.capture("same", [ruff(), ruff()])
+        self.compare(baseline, same, exit_code=0, counts=(2, 0, 0, 0))
+        self.write("src/app.py", "# inserted\nx()\n")
+        shifted = self.capture("shifted", [ruff(row=2), ruff(row=2), ruff(row=2)])
+        result = self.compare(baseline, shifted, exit_code=1, counts=(2, 1, 0, 0))
+        self.assertEqual(result["ordinary_lint"]["current"], {"status": "fail", "exit_status": 1})
+        self.assertEqual(baseline[0].read_bytes(), before_bytes)
+        improved = self.capture("improved", [ruff(row=2)])
+        self.compare(baseline, improved, exit_code=0, counts=(1, 0, 1, 0))
+        self.compare(improved, shifted, exit_code=1, counts=(1, 2, 0, 0))
+
+    def test_eslint_clean_files_windows_path_normalization_equal_total_swap(self):
+        self.write("src/app.js", "unused();\nother();\n")
+        self.write("src/clean.js", "export {};\n")
+        files = ("src/app.js", "src/clean.js")
+        base = [eslint_file(r"c:\REPO\SRC\APP.js", [eslint_message()]), eslint_file(r"C:\repo\src\clean.js", [])]
+        before = self.capture("win", base, tool="eslint", files=files, overrides={"report_root": r"C:\repo"})
+        linux = [eslint_file(str(self.root / "src/app.js"), [eslint_message()]), eslint_file("src/clean.js", [])]
+        after = self.capture("linux", linux, tool="eslint", files=files)
+        self.compare(before, after, exit_code=0, counts=(1, 0, 0, 0))
+        linux[0] = eslint_file("src/app.js", [eslint_message(line=2, rule="no-undef", message="Undefined")])
+        other = self.capture("other", linux, tool="eslint", files=files)
+        self.compare(before, other, exit_code=1, counts=(0, 1, 1, 0))
+        self.assertNotIn("do not preserve raw source", before[0].read_text())
+        self.capture("missing-clean", linux[:1], tool="eslint", files=files, exit_code=2)
+
+    def test_unique_context_and_ambiguous_duplicate_occurrences(self):
+        self.write("src/app.py", "head\nx()\nnext\nother\nx()\nend\n")
+        before = self.capture("context-before", [ruff(row=2)])
+        self.write("src/app.py", "# added\nhead\nx()\nnext\nother\nx()\nend\n")
+        after = self.capture("context-after", [ruff(row=3)])
+        self.compare(before, after, exit_code=0, counts=(1, 0, 0, 0))
+        self.write("src/app.py", "a\nx()\nb\na\nx()\nb\n")
+        before = self.capture("duplicate-before", [ruff(row=2)])
+        self.write("src/app.py", "# added\na\nx()\nb\na\nx()\nb\n")
+        after = self.capture("duplicate-after", [ruff(row=3)])
+        self.compare(before, after, exit_code=2, counts=(0, 0, 0, 2))
+
+    def test_coverage_changes_and_immutable_reference(self):
+        before = self.capture("before", [], exit_status=0, absent=("src/new.py",))
+        self.write("src/new.py", "x()\n")
+        current = self.capture("new", [ruff(path="src/new.py")], files=("src/app.py", "src/clean.py", "src/new.py"))
+        self.compare(before, current, exit_code=1, counts=(0, 1, 0, 0))
+        (self.root / "src/new.py").unlink()
+        removed = self.capture("removed", [], exit_status=0, absent=("src/new.py",))
+        self.compare(current, removed, exit_code=0, counts=(0, 0, 1, 0))
+        missing = self.capture("missing", [], exit_status=0)
+        self.compare(current, missing, exit_code=2, counts=(0, 0, 0, 1))
+        self.capture("before", [], exit_status=0, exit_code=2)  # Exclusive creation.
+        self.compare(before, removed, exit_code=0)
+        before[0].write_bytes(before[0].read_bytes() + b"\n")
+        self.compare(before, removed, exit_code=2)
+
+    def test_incompatible_identity_and_unproven_rename(self):
+        before = self.capture("before", [ruff()], absent=("src/new.py",))
+        for name, value in (("version", "changed version"), ("configuration_sha256", sha(b"new config")),
+                            ("environment_sha256", sha(b"new environment"))):
+            current = self.capture(name, [ruff()], overrides={name: value})
+            self.compare(before, current, exit_code=2, counts=(0, 0, 0, 2))
+        (self.root / "src/app.py").rename(self.root / "src/new.py")
+        renamed = self.capture("renamed", [ruff(path="src/new.py")], files=("src/clean.py", "src/new.py"),
+                               absent=("src/app.py",))
+        self.compare(before, renamed, exit_code=2, counts=(0, 0, 0, 2))
+
+    def test_invalid_reports_and_incomplete_facts_cannot_capture(self):
+        invalid = [b"[{", {}, [], [ruff(row=10)], [ruff(rule="invalid-syntax")],
+                   [ruff(rule="E999")], [ruff(rule="E902", message="Permission denied (os error 13)")],
+                   [ruff(path="../external.py")], [ruff(path="src/missing.py")]]
+        for index, report in enumerate(invalid):
+            with self.subTest(report=index):
+                result = self.capture(f"bad-{index}", report, exit_code=2)
+                self.assertEqual(result["ordinary_lint"], {"status": "fail", "exit_status": 1})
+        self.capture("unsupported", [ruff()], overrides={"tool": "pylint"}, exit_code=2)
+        self.capture("fatal-code", [ruff()], exit_status=2, exit_code=2)
+        self.capture("bad-status", [ruff()], exit_status=0, exit_code=2)
+        self.capture("bad-report-hash", [ruff()], overrides={"report_sha256": sha(b"other")}, exit_code=2)
+        self.capture("bad-config", [ruff()], overrides={"configuration_sha256": None}, exit_code=2)
+        self.capture("not-complete", [ruff()], coverage_overrides={"complete": False}, exit_code=2)
+        self.capture("no-proof", [ruff()], coverage_overrides={"proof": ""}, exit_code=2)
+        self.capture("changed-source", [ruff()], coverage_overrides={"files": {"src/app.py": sha(b"old")}}, exit_code=2)
+        self.capture("absent-exists", [], files=("src/clean.py",), absent=("src/app.py",), exit_code=2)
+
+    def test_eslint_exit_status_fatal_and_invalid_counts(self):
+        files = ("src/app.py", "src/clean.py")
+        warning = [eslint_file("src/app.py", [eslint_message(severity=1)]), eslint_file("src/clean.py", [])]
+        before = self.capture("warning", warning, tool="eslint", files=files, exit_status=0)
+        self.compare(before, before, exit_code=0, counts=(1, 0, 0, 0))
+        self.capture("warning-limit", warning, tool="eslint", files=files, overrides={"max_warnings": 0})
+        self.capture("inconsistent", warning, tool="eslint", files=files, exit_status=1, exit_code=2)
+        warning[0]["warningCount"] = 0
+        self.capture("bad-count", warning, tool="eslint", files=files, exit_status=0, exit_code=2)
+        fatal = [eslint_file("src/app.py", [dict(eslint_message(), fatal=True, ruleId=None)]),
+                 eslint_file("src/clean.py", [])]
+        self.capture("fatal-parse", fatal, tool="eslint", files=files, exit_code=2)
+        self.capture("duplicate-result", warning + warning, tool="eslint", files=files, exit_code=2)
+
+    def test_path_resolution_scope_escapes_and_symlinks(self):
+        before = self.capture("cwd", [ruff(path="app.py")], overrides={"working_directory": "src"})
+        current = self.capture("absolute", [ruff(path=str(self.root / "src/app.py"))],
+                               overrides={"working_directory": "src"})
+        self.compare(before, current, exit_code=0)
+        for index, path in enumerate((r"D:\repo\src\app.py", r"C:src\app.py", r"C:\repo\src\..\app.py")):
+            self.capture(f"windows-bad-{index}", [ruff(path=path)], overrides={"report_root": r"C:\repo"}, exit_code=2)
+        self.write("other.py", "x()\n")
+        self.capture("out-of-scope", [ruff(path="other.py")], files=("other.py",), exit_code=2)
+        outside = self.artifacts / "outside.py"
+        outside.write_text("x()\n", encoding="utf-8")
+        try:
+            (self.root / "src/link.py").symlink_to(outside)
+        except OSError as error:
+            self.skipTest(str(error))
+        self.capture("symlink", [ruff(path="src/link.py")], files=("src/link.py",), exit_code=2)
+
+
+if __name__ == "__main__":
+    unittest.main()

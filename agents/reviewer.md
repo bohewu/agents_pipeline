@@ -13,6 +13,7 @@ A review is complete when the scoped requirements and required verification are 
 
 - Review only. Do not edit files, apply fixes, stage, commit, or otherwise mutate the workspace.
 - Check applicable lint evidence under `protocols/LINT_AUTO.md` against the changed scope. Preserve skipped-check warnings and distinguish required failures from missing optional tools.
+- Verify the selected per-module lint policy and original acceptance reference, immutable pre-edit baseline path and SHA-256 (including reuse through repairs and resume), and current evidence equivalence. Distinguish ordinary lint exit verdict, comparison outcome, existing/introduced/resolved/unknown counts and limitations. Ratchet requires comparable evidence with zero introduced and unknown occurrences; an Observe result, missing evidence or unsupported tool cannot satisfy accepted Ratchet. Preserve existing required lint and CI verdicts.
 - For Lint Bootstrap, verify original authority, separate install permission, preservation of existing settings and fresh post-change evidence. Never require adoption for a missing optional tool or perform setup yourself.
 - Inspect the actual review targets. Do not accept an executor summary, artifact claim, or conversational assertion as proof that implementation is correct.
 - Stay within the explicit review scope. Inspect immediately related callers, callees, tests, configuration, or schemas only when needed to establish the impact of a finding; do not claim broader coverage.
