@@ -21,14 +21,70 @@ class LintAutoTests(unittest.TestCase):
         file.parent.mkdir(exist_ok=True, parents=True)
         file.write_text(body, encoding="utf-8")
 
-    def locate(self, *paths, expect_error=False):
+    def locate(self, *paths, expect_error=False, facts=None):
+        options = ["--bootstrap-json", json.dumps(facts)] if facts is not None else []
         result = subprocess.run(
-            [sys.executable, str(LOCATOR), "--root", str(self.root), "--", *map(str, paths)],
+            [sys.executable, str(LOCATOR), "--root", str(self.root), *options, "--", *map(str, paths)],
             cwd=self.root, env={**os.environ, "PATH": ""}, capture_output=True, text=True, timeout=10,
         )
         self.assertEqual(result.returncode, 2 if expect_error else 0, result.stderr)
         if not expect_error:
             return json.loads(result.stdout)
+
+    def test_bootstrap_requires_prior_setup_authority_and_distinct_install_permission(self):
+        auth = {"authorized": True, "source": "explicit_user", "source_ref": "new dev environment"}
+        facts = {"state": "absent", "stack": "vue", "intent": "scaffold"}
+        self.assertNotIn("bootstrap", self.locate("."))
+        for invalid in ({}, dict(auth, authorized=False), dict(auth, source_ref=" "),
+                        dict(auth, source="generated_plan")):
+            proposal = self.locate(".", facts=dict(facts, validation_infrastructure=invalid))
+            self.assertEqual(proposal["bootstrap"], {"action": "propose", "tool": "ESLint"})
+        facts["validation_infrastructure"] = auth
+        self.assertEqual(self.locate(".", facts=facts)["bootstrap"],
+                         {"action": "setup", "tool": "ESLint", "install_ref_present": False})
+        facts.update(stack="python", install_ref="install project dev dependencies")
+        self.assertEqual(self.locate(".", facts=facts)["bootstrap"],
+                         {"action": "setup", "tool": "Ruff", "install_ref_present": True})
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_adoption_requires_user_and_ready_or_ambiguous_modules_do_not_bootstrap(self):
+        auth = {"authorized": True, "source": "existing_contract", "source_ref": "project setup"}
+        facts = {"state": "absent", "stack": "rust", "validation_infrastructure": auth}
+        for intent in ("inspect", "implement", "adopt"):
+            self.assertEqual(self.locate(".", facts=dict(facts, intent=intent))["bootstrap"],
+                             {"action": "propose", "tool": "Clippy"})
+        facts["intent"] = "adopt"
+        auth.update(source="explicit_user", source_ref="approved adoption")
+        self.assertEqual(self.locate(".", facts=facts)["bootstrap"]["action"], "setup")
+        for state, action in (("ready", "reuse"), ("unknown", "inspect")):
+            self.assertEqual(self.locate(".", facts=dict(facts, state=state))["bootstrap"]["action"], action)
+        self.write("web/biome.json")
+        self.write("api/ruff.toml")
+        for stack, module in (("react", "web"), ("python", "api")):
+            self.assertEqual(self.locate(module, facts=dict(facts, stack=stack))["bootstrap"]["action"],
+                             "inspect")
+        self.locate("web", "api", facts=facts, expect_error=True)
+
+    def test_restore_uses_only_reviewed_in_scope_lock_without_installing(self):
+        self.write("pnpm-lock.yaml")
+        self.write("web/package.json", json.dumps({"packageManager": "pnpm@10.0.0",
+                                                   "scripts": {"lint": "eslint ."}}))
+        facts = {"state": "missing", "intent": "implement", "lockfile": "pnpm-lock.yaml"}
+
+        def decision(**overrides):
+            return self.locate("web/app.ts", facts={**facts, **overrides})["bootstrap"]
+
+        self.assertEqual(decision()["action"], "unavailable")
+        facts["install_ref"] = "restore existing dependencies"
+        self.assertEqual(decision(), {"action": "restore", "lockfile": "pnpm-lock.yaml"})
+        self.assertEqual(decision(intent="inspect")["action"], "unavailable")
+        self.write("api/uv.lock")
+        for path in ("", "../pnpm-lock.yaml", "api/uv.lock", "web/package.json", "web/yarn.lock"):
+            self.assertEqual(decision(lockfile=path)["action"], "unavailable")
+        self.write("web/yarn.lock")
+        self.assertEqual(decision()["action"], "unavailable")
+        self.assertEqual(decision(lockfile="web/yarn.lock")["action"], "unavailable")
+        self.assertFalse((self.root / "web/node_modules").exists())
 
     def test_nearest_sources_per_module_including_deleted_files(self):
         for path in ("AGENTS.md", ".github/workflows/check.yml", "pnpm-lock.yaml", "web/AGENTS.md",

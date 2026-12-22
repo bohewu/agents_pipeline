@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-12-22
+
+### Added
+
+- Lint Bootstrap includes project-appropriate lint in authorized new development environments. Established projects without lint receive a proposal until the user approves adoption. Existing checks can use a permitted, locked dependency restore without changing project settings.
+- The bundled lint locator reports lockfiles and supports read-only bootstrap advice for a single reviewed module. Discovery, verification and review remain check-only.
+
 ## [0.54.0] - 2026-12-21
 
 ### Added

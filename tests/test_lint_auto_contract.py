@@ -107,6 +107,17 @@ class LintAutoContractTest(unittest.TestCase):
                 self.assertIn("including a narrow artifact/evidence repair", pipeline)
                 self.assertIn("lint-auto verification and evidence reuse before re-review, honoring `skip_tests`", pipeline)
 
+    def test_bootstrap_stays_with_implementation_and_out_of_ci_generation(self) -> None:
+        for protocol, definitions in self.definitions:
+            for workflow, bounds in EXECUTION_SECTIONS.items():
+                with self.subTest(workflow=workflow, protocol=protocol):
+                    handoff = section(definitions[workflow], *bounds)
+                    self.assertIn("Lint Bootstrap only to the implementation owner", handoff)
+                    self.assertIn("original setup authority and separate install permission", handoff)
+            for workflow in ("flow", "pipeline"):
+                self.assertIn("Forward the Lint Bootstrap decision and original authority", definitions[workflow])
+            self.assertIn("CI generation permission alone never authorizes Lint Bootstrap", definitions["ci"])
+
     def test_pipeline_preserves_no_test_and_test_only(self) -> None:
         for protocol, definitions in self.definitions:
             with self.subTest(protocol=protocol):

@@ -530,6 +530,7 @@ Optional Stage 0.5: if DevSpec policy matches, call @specifier again to produce 
 Stage 1: @planner -> `plan-outline.json` using ProblemSpec and optional DevSpec
 Stage 2: @repo-scout -> `repo-findings.json` (if scout_mode = force, or scout_mode = auto and codebase exists / user asks implementation; skip if scout_mode = skip)
 Stage 3: @atomizer -> `task-list.json` (atomic DAG) using ProblemSpec, PlanOutline, optional RepoFindings, and optional DevSpec; every new task must carry explicit `trace_ids` back to sourced acceptance criteria, with additional story/scenario/test ids when DevSpec exists; then emit `tasks.registered` for the canonical task set so the status writer can refresh `run-status.json` with `layout = expanded`, `task_list_path`, `task_counts`, and task refs
+  - Forward the Lint Bootstrap decision and original authority for the affected implementation task to the atomizer.
   - Every task must use policy v2 metadata: `task_intent`, matching `intent_baseline_class`, `classification_source = task_intent`, legacy-compatible `reasoning_class`, and bounded `reasoning_signals`, all selected independently from risk and complexity
   - `allow_degraded_deep` remains false unless an input contract explicitly authorizes that deep-only compatibility exception
   - Every new 1.1 task must carry `validation_infrastructure`; default it to `{ "authorized": false }`. True requires a prior `explicit_user` source or independently established `existing_contract` that predates this workflow, plus concrete `source_ref`; same-run artifacts cannot authorize it unless the user separately approves them
@@ -556,6 +557,7 @@ Stage 5: Execute batches + optional validation:
   - include the current scope boundary, explicit non-goals or out-of-scope constraints when supplied, exact Definition of Done, and required verification; instruct the worker to use the smallest sufficient implementation and verification
   - include `validation_infrastructure` unchanged after legacy normalization; refuse only a task that would create or expand validation infrastructure without recorded authorization, not a legacy task merely missing the field
   - when `skip_tests = false`, pass `protocols/LINT_AUTO.md` and its discovery context for lint verification of the task's actual changed modules after implementation and any task-local repair
+  - When testing is enabled, assign Lint Bootstrap only to the implementation owner before verification. Pass the module state, original setup authority and separate install permission. Recheck on resume.
   - tool calls and operational failures never consume `repair_budget`; harness failures likewise consume neither repair nor recovery budget. Use only the Materiality Gate's bounded in-place handling and stop when the same harness/infrastructure signature occurs twice consecutively
 - Honor `max_parallelism` from `dispatch-plan.json`; `parallel = true` never permits exceeding that cap.
 - Treat `resource_class = browser` and `resource_class = server` batches as exclusive by default: do not run more than one such batch at a time.

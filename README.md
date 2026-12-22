@@ -79,13 +79,13 @@ Requires Codex CLI 0.145.0 or newer for managed multi-agent V2 dispatch and per-
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.54.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
+$tag = "v0.55.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.54.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
+tag="v0.55.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
 ```
 
 ### Claude Code (best effort)
@@ -93,13 +93,13 @@ tag="v0.54.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubu
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.54.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
+$tag = "v0.55.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.54.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
+tag="v0.55.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
 ```
 
 ### GitHub Copilot (best effort)
@@ -107,16 +107,16 @@ tag="v0.54.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.github
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.54.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
+$tag = "v0.55.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.54.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
+tag="v0.55.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
 ```
 
-Release invariant: `VERSION=0.54.0` must release as `v0.54.0`.
+Release invariant: `VERSION=0.55.0` must release as `v0.55.0`.
 
 <!-- END current-release -->
 
@@ -403,13 +403,28 @@ The managed AGENTS note retains `use <mode>` and the documented Chinese leading 
 
 Workflows discover existing lint checks at initialization and resume. For each affected module, agents consult scoped instructions, CI, project scripts and configured local tools in that order. A web package can use its pnpm script while a Python service in the same repository uses Ruff. No setup flag is needed.
 
-Implementation workflows run applicable check-only commands before review, reuse current evidence and explain skips. Missing optional tools do not block delivery. Unverified required checks stay visible. Planning stays read-only. Pipeline respects `--no-test` and `--test-only`. No tools are installed and no fixes are applied automatically.
+Implementation workflows run applicable check-only commands before review, reuse current evidence and explain skips. Missing optional tools do not block delivery. Unverified required checks stay visible. Planning stays read-only. Pipeline respects `--no-test` and `--test-only`. Verification never installs tools or auto-fixes files.
 
 See [Lint auto](protocols/LINT_AUTO.md) for selection, scope and failure rules. To inspect candidate sources without executing project scripts, run the bundled locator from the target root with task paths. For a default Codex installation on Linux or macOS, use
 
 ```bash
 python3 "$HOME/.codex/agents-pipeline/tools/lint-auto.py" -- web/src/app.ts api/main.py
 ```
+
+### Lint Bootstrap
+
+No new workflow flag or profile is needed. Discovery stays read-only. The existing implementation worker handles approved setup before verification.
+
+| Project state | What happens |
+| --- | --- |
+| New project with a complete development environment requested | Recheck the scaffold, preserve any built-in lint and include a compatible minimal setup by default. For example, a Vue project can use ESLint and a local `lint` script. |
+| Existing project without lint | Propose a tool and the smallest compatible changes. Wait for explicit approval before adopting it. |
+| Existing check missing a tool or plugin | With installation permission, restore declared dependencies from the matching lock in a safe local environment. Preserve the manifest, lock and existing configuration. |
+| Working or uncertain setup | Reuse a working check. Investigate ambiguous evidence without changing the environment. |
+
+Setup requires documented authority. Downloads and dependency installation require permission covering those actions. No global installs or automatic upgrades. If a required check cannot run, report it as unverified. Planning, review, test-only runs and skipped verification never trigger bootstrap. See [decision rules and read-only examples](protocols/LINT_AUTO.md#lint-bootstrap-during-implementation).
+
+### Workflow settings
 
 Workflow rigor remains risk-derived. Policy v2 classifies each child as `task_intent -> reasoning class -> selected model capability -> effort`; child-model selection remains profile-owned, while the Codex runtime keeps the provider inherited from the parent session.
 An explicit direct request for a registered managed role outside `$run-*` uses the same policy through a lightweight ad-hoc preflight: current-workspace profile health and eligibility select workspace or global role routing, while only a profile/runtime-proven logical tier is passed to the resolver. Uniform raw-model profiles and other unprovable mappings retain their eligible workspace role routing but pass tier `unknown`; the model slug is never used to guess a tier. The resolver runs in adaptive mode; the main agent passes its `dispatch_effort` without a raw model or history fork and verifies the child trace. This direct path does not adopt a workflow or create specs, task lists, manifests, status records, or retry behavior. A role-ceiling or selector conflict stops rather than silently weakening or reassigning the requested role.

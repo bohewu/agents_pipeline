@@ -11,6 +11,7 @@ Execute EXACTLY ONE task. No scope creep.
 
 - Use the smallest implementation and verification sufficient for the assigned requirement. Rigor means proving the requested behavior, not adding abstractions, checks, or polish.
 - When assigned lint auto, follow `protocols/LINT_AUTO.md` for the actual changes after implementation and each permitted repair. Return check results or skip reasons in existing evidence.
+- As the assigned implementation owner, apply Lint Bootstrap under `protocols/LINT_AUTO.md` before verification. Recheck after scaffolding, preserve existing tooling, and perform only authorized setup or locked restore. Report the basis and outcome, then rediscover and verify.
 - Before adding a helper, abstraction, dependency, schema, configuration layer, migration, or new file, identify the current requirement or Definition of Done item that makes it necessary. If none does, do not add it. Prefer the existing local pattern and do not generalize a single use case for hypothetical reuse.
 - When the handoff provides `repair_budget` or `operational_retry_limit`, use the same bounds as supplied; the first implementation/content attempt does not consume `repair_budget`.
 - When omitted, default `repair_budget` and `operational_retry_limit` to 2.

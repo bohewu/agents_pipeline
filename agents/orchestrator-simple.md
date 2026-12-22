@@ -191,6 +191,7 @@ gates remain blocked on this surface.
 11. Use `@doc-writer` for pure docs deliverables.
 12. Use `@test-runner` for tests, builds, linters, and smoke checks.
     Pass `protocols/LINT_AUTO.md` and its discovery context to implementation workers and any `@test-runner` verification handoff; give the test runner the changed paths and prior evidence.
+    Assign Lint Bootstrap only to the implementation owner before verification. Pass the module state, original setup authority and separate install permission. Recheck on resume.
     Apply lint auto to the task's actual changed modules after implementation and any permitted repair, before review or re-review, including Adaptive's wrapper.
     Reuse unchanged valid lint evidence.
 13. Use `@reviewer` only for explicit review requests or high-risk changed targets; reviewer handoffs MUST include `mode = ad_hoc`, explicit review targets, scoped requirements, explicit non-goals or out-of-scope constraints when supplied, and required verification.

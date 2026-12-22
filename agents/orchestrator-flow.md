@@ -474,6 +474,7 @@ Stage 1 — Problem Spec (@specifier)
 - Keep the scope crisp enough that Stage 2 can produce a bounded max-5 task list without extra orchestrator reasoning.
 
 Stage 2 — Flow Task Split (@flow-splitter)
+- Forward the Lint Bootstrap decision and original authority for the affected implementation task to the splitter.
 - Produce AT MOST 5 tasks.
 - Include the shared initial-strong routing handoff context described in the
   reasoning dispatch protocol. It stays outside `task-list.json`; the splitter
@@ -537,6 +538,7 @@ Stage 3 — Dispatch & Execution
   - Artifact output contract (below)
 - For implementation and permitted repair handoffs, pass `protocols/LINT_AUTO.md` and its discovery context to the assigned worker.
   Within the existing task, verify its actual changed modules after implementation and any repair, before review. Reuse unchanged valid lint evidence, including on resume.
+  Assign Lint Bootstrap only to the implementation owner before verification. Pass the module state, original setup authority and separate install permission. Recheck on resume.
 - For visible frontend UI implementation or polish tasks, include `skills/frontend-aesthetic-director/SKILL.md` in the handoff when relevant. If `ui-ux-workflow` output or wireframes are present, treat them as upstream source of truth rather than asking the executor to redesign the flow.
 - For each task handoff, include status instructions: executors may return semantic updates only for their assigned task and their own agent attempt; the orchestrator serializes those deltas through the neutral status CLI. Executors should request standalone heartbeats only for genuinely long-running active work, keep them coarse (roughly no more than once per 15 seconds unless semantic/resource/cleanup state changes), and reflect cleanup state before reporting success.
 - For any `process`, `server`, or `browser` task, include explicit cleanup expectations in the handoff.

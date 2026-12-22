@@ -133,7 +133,7 @@ Input: Task scope and available verification evidence
 Output: `TestReport` JSON
 Schema: `./protocols/schemas/test-report.schema.json`
 
-Apply `protocols/LINT_AUTO.md` during preflight and existing verification. Respect test flags and reuse valid evidence after repairs or resume.
+Apply `protocols/LINT_AUTO.md` during read-only preflight and existing verification. Assign authorized Lint Bootstrap to the owning implementation task before verification. Respect test flags and reuse valid evidence after repairs or resume.
 
 **Stage 6: Reviewer**
 Agent: `reviewer`

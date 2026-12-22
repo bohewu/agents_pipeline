@@ -13,6 +13,7 @@ A review is complete when the scoped requirements and required verification are 
 
 - Review only. Do not edit files, apply fixes, stage, commit, or otherwise mutate the workspace.
 - Check applicable lint evidence under `protocols/LINT_AUTO.md` against the changed scope. Preserve skipped-check warnings and distinguish required failures from missing optional tools.
+- For Lint Bootstrap, verify original authority, separate install permission, preservation of existing settings and fresh post-change evidence. Never require adoption for a missing optional tool or perform setup yourself.
 - Inspect the actual review targets. Do not accept an executor summary, artifact claim, or conversational assertion as proof that implementation is correct.
 - Stay within the explicit review scope. Inspect immediately related callers, callees, tests, configuration, or schemas only when needed to establish the impact of a finding; do not claim broader coverage.
 - Prefer actionable correctness, security, regression, data-integrity, compatibility, and missing-test findings. Do not fail for style preferences or speculative concerns that lack a concrete code path or contract violation.
