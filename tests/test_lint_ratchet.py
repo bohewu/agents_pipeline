@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -114,6 +115,160 @@ class LintRatchetTests(unittest.TestCase):
             self.assertEqual(result["counts"], dict(zip(("existing", "introduced", "resolved", "unknown"), counts)))
         return result
 
+    def inputs(self, tool="ruff", files=("src/app.py", "src/clean.py")):
+        self.write("rules", "reviewed settings")
+        self.write("deps.lock", "resolved versions")
+        return {"repository": "test repository", "tool": tool, "version": "1.2.3",
+                "command": [tool, "structured", "src"], "working_directory": ".", "scope": "src",
+                "identity_inputs": {"configuration": {"files": ["rules"], "values": {"mode": "reviewed settings"}},
+                                    "dependencies": {"files": ["deps.lock"], "values": {}},
+                                    "environment": {"files": [], "values": {"target": "reviewed platform"}}},
+                "coverage": {"complete": True, "proof": "reviewed selection", "files": list(files)}}
+
+    def manifest(self, inputs):
+        path = self.artifacts / "reviewed.json"
+        path.write_text(json.dumps(inputs), encoding="utf-8")
+        return path
+
+    def prepare(self, name, inputs, exit_code=0):
+        output = self.artifacts / (name + ".prepared.json")
+        result = self.cli("prepare", "--root", self.root, "--inputs", self.manifest(inputs),
+                          "--output", output, exit_code=exit_code)
+        if exit_code:
+            self.assertEqual(result["status"], "unavailable")
+            return
+        self.assertEqual(result, {"status": "prepared", "prepared": str(output), "sha256": sha(output.read_bytes())})
+        return output, result["sha256"]
+
+    def capture_prepared(self, name, inputs, report, *, prepared=None, exit_status=0, exit_code=0):
+        path, reference = prepared or self.prepare(name, inputs)
+        raw = self.artifacts / (name + ".report")
+        raw.write_bytes(report if isinstance(report, bytes) else json.dumps(report).encode())
+        output = self.artifacts / (name + ".snapshot.json")
+        result = self.cli("capture", "--root", self.root, "--prepared", path, "--prepared-sha256", reference,
+                          "--inputs", self.manifest(inputs), "--exit-status", exit_status,
+                          "--report", raw, "--output", output, exit_code=exit_code)
+        self.assertEqual(result["ordinary_lint"], {"status": "fail" if exit_status else "pass", "exit_status": exit_status})
+        if exit_code:
+            self.assertEqual(result["status"], "unavailable")
+            self.assertFalse(output.exists())
+            return
+        self.assertEqual(result["sha256"], sha(output.read_bytes()))
+        return output, result["sha256"]
+
+    def reuse(self, snapshot, inputs, exit_code=0, root=None):
+        result = self.cli("reuse", "--root", root or self.root, "--inputs", self.manifest(inputs),
+                          "--snapshot", snapshot[0], "--snapshot-sha256", snapshot[1], exit_code=exit_code)
+        if exit_code:
+            self.assertEqual(result["status"], "unavailable")
+            self.assertTrue(result["evidence_limitations"])
+        else:
+            self.assertEqual(result["status"], "reusable")
+            self.assertEqual((result["snapshot"], result["sha256"]), (str(snapshot[0]), snapshot[1]))
+            self.assertTrue(result["equivalence"])
+        return result
+
+    def test_prepared_facts_seal_real_inputs_and_reuse_ordinary_failure(self):
+        inputs = self.inputs()
+        prepared = self.prepare("current", inputs)
+        self.prepare("current", inputs, exit_code=2)
+        before = json.loads(prepared[0].read_bytes())
+        self.assertNotIn("exit_status", before)
+        self.assertNotIn("report_sha256", before)
+        self.assertEqual(before["coverage"]["files"], {name: sha((self.root / name).read_bytes())
+                                                     for name in inputs["coverage"]["files"]})
+        config = {"files": {"rules": sha(b"reviewed settings")}, "values": {"mode": "reviewed settings"}}
+        self.assertEqual(before["configuration_sha256"], sha(json.dumps(config, separators=(",", ":")).encode()))
+        inputs["coverage"].update(proof="independent recheck", files=["src/clean.py", "src/app.py"])
+        raw = json.dumps([ruff()], indent=2).encode() + b"\n"
+        current = self.capture_prepared("current", inputs, raw, prepared=prepared, exit_status=1)
+        saved = json.loads(current[0].read_bytes())
+        self.assertEqual(saved["snapshot_version"], 1)
+        self.assertEqual(saved["facts"]["report_sha256"], sha(raw))
+        self.assertEqual(saved["facts"]["coverage"]["proof"], "independent recheck")
+        for evidence in (before, saved):
+            self.assertNotIn("reviewed settings", str(evidence))
+            self.assertNotIn("reviewed platform", str(evidence))
+        inputs["coverage"]["proof"] = "verified for reuse"
+        result = self.reuse(current, inputs)
+        self.assertEqual(result["ordinary_lint"], {"status": "fail", "exit_status": 1})
+        self.assertEqual(sha(current[0].read_bytes()), current[1])
+        self.capture_prepared("inconsistent", inputs, raw, prepared=prepared, exit_code=2)
+        self.capture_prepared("failed", inputs, raw, prepared=prepared, exit_status=2, exit_code=2)
+        prepared[0].write_bytes(prepared[0].read_bytes() + b"\n")
+        self.capture_prepared("changed", inputs, raw, prepared=prepared, exit_status=1, exit_code=2)
+        current[0].write_bytes(current[0].read_bytes() + b"\n")
+        self.reuse(current, inputs, exit_code=2)
+        current[0].unlink()
+        self.reuse(current, inputs, exit_code=2)
+
+    def test_capture_and_reuse_recheck_checkout_and_reviewed_identity(self):
+        inputs = self.inputs()
+        inputs["coverage"]["planned"] = ["src/new.py"]
+        prepared = self.prepare("reviewed", inputs)
+        current = self.capture_prepared("reviewed", inputs, [], prepared=prepared)
+        other = shutil.copytree(self.root, self.artifacts / "other")
+        self.reuse(current, inputs, root=other, exit_code=2)
+        for path in ("src/clean.py", "rules", "deps.lock"):
+            with self.subTest(path=path):
+                original = (self.root / path).read_bytes()
+                self.write(path, "changed")
+                self.capture_prepared("stale", inputs, [], prepared=prepared, exit_code=2)
+                self.reuse(current, inputs, exit_code=2)
+                (self.root / path).write_bytes(original)
+        for key, value in (("repository", "other"), ("version", "1.2.4"), ("tool", "eslint"),
+                           ("command", ["ruff", "check", "."]), ("working_directory", "src"), ("scope", ".")):
+            with self.subTest(key=key):
+                self.reuse(current, {**inputs, key: value}, exit_code=2)
+        self.write("src/new.py", "pass\n")
+        self.reuse(current, inputs, exit_code=2)  # Present planned source omitted from selection.
+        inputs["coverage"]["files"].append("src/new.py")
+        self.capture_prepared("added", inputs, [], prepared=prepared, exit_code=2)
+        self.reuse(current, inputs, exit_code=2)
+        (self.root / "src/new.py").unlink()
+        inputs["coverage"]["files"].pop()
+        inputs["identity_inputs"]["environment"]["values"]["target"] = "another platform"
+        self.capture_prepared("environment", inputs, [], prepared=prepared, exit_code=2)
+        self.reuse(current, inputs, exit_code=2)
+
+    def test_planned_additions_and_deletions_keep_original_baseline(self):
+        inputs = self.inputs()
+        coverage = inputs["coverage"]
+        coverage["planned"] = ["src/new.py", "src/app.py"]
+        baseline = self.capture_prepared("baseline", inputs, [ruff()], exit_status=1)
+        self.assertEqual(json.loads(baseline[0].read_bytes())["facts"]["coverage"]["absent"], ["src/new.py"])
+        self.write("src/new.py", "x()\n")
+        coverage["files"].append("src/new.py")
+        added = self.capture_prepared("added", inputs, [ruff(), ruff(path="src/new.py")], exit_status=1)
+        self.compare(baseline, added, exit_code=1, counts=(1, 1, 0, 0))
+        (self.root / "src/new.py").unlink()
+        (self.root / "src/app.py").unlink()
+        coverage["files"] = ["src/clean.py"]
+        removed = self.capture_prepared("removed", inputs, [])
+        self.compare(baseline, removed, exit_code=0, counts=(0, 0, 1, 0))
+        self.write("src/unplanned.py", "pass\n")
+        coverage["files"].append("src/unplanned.py")
+        unforeseen = self.capture_prepared("unforeseen", inputs, [])
+        self.compare(baseline, unforeseen, exit_code=2, counts=(0, 0, 0, 1))
+        self.assertEqual(sha(baseline[0].read_bytes()), baseline[1])
+
+    def test_prepare_requires_verifiable_selection_and_identities(self):
+        inputs = self.inputs()
+        for change in ({"complete": False}, {"proof": ""}, {"files": ["src/clean.py"] * 2},
+                       {"files": ["src/missing.py"]}, {"files": ["rules"]}, {"files": ["src/./app.py"]},
+                       {"planned": ["src/new.py"] * 2}, {"planned": ["src/../other"]},
+                       {"files": ["src/app.py"], "planned": ["src/clean.py"]}):
+            with self.subTest(change=change):
+                self.prepare("invalid", dict(inputs, coverage={**inputs["coverage"], **change}), exit_code=2)
+        self.prepare("invalid", dict(inputs, identity_inputs={}), exit_code=2)
+        self.prepare("invalid", dict(inputs, working_directory="missing"), exit_code=2)
+        try:
+            (self.root / "link").symlink_to(self.root / "rules")
+        except OSError as error:
+            self.skipTest(str(error))
+        inputs["identity_inputs"]["configuration"]["files"] = ["link"]
+        self.prepare("invalid", inputs, exit_code=2)
+
     def compiler_unit(self, tool):
         if tool == "dotnet":
             return {"project": "src/Example.csproj", "target_framework": "net10.0",
@@ -140,6 +295,39 @@ class LintRatchetTests(unittest.TestCase):
         exit_status = kwargs.pop("exit_status", 0)
         return self.capture(name, report, tool=tool, files=files, exit_status=exit_status,
                             overrides=overrides, **kwargs)
+
+    def test_prepared_compiler_needs_actual_completion_and_same_unit(self):
+        for tool, report in (("dotnet", dotnet_report), ("clippy", clippy_report)):
+            with self.subTest(tool=tool):
+                inputs = self.inputs(tool, self.prepare_compiler(tool))
+                inputs["compilation"] = {"unit": self.compiler_unit(tool)}
+                prepared = self.prepare(tool, inputs)
+                self.capture_prepared(tool, inputs, report(), prepared=prepared, exit_code=2)
+                completed = dict(inputs, compilation={**inputs["compilation"], "complete": True,
+                                                      "proof": "observed complete build"})
+                current = self.capture_prepared(tool, completed, report(), prepared=prepared)
+                self.assertEqual(json.loads(current[0].read_bytes())["facts"]["compilation"], completed["compilation"])
+                self.reuse(current, inputs)
+                inputs["compilation"]["unit"]["configuration" if tool == "dotnet" else "profile"] = "Release"
+                self.reuse(current, inputs, exit_code=2)
+
+    def test_reuse_checks_host_and_effective_warning_limit(self):
+        self.write("src/test.ps1", "'hello'\n")
+        inputs = self.inputs("psscriptanalyzer", ["src/test.ps1"])
+        self.prepare("missing-host", inputs, exit_code=2)
+        inputs["powershell_host"] = {"edition": "Core", "version": "7.5.1"}
+        path = self.root / "src/test.ps1"
+        report = {"version": inputs["version"], "powershell_host": inputs["powershell_host"], "complete": True,
+                  "files": [{"path": str(path), "sha256": sha(path.read_bytes()), "diagnostics": []}]}
+        current = self.capture_prepared("powershell", inputs, report)
+        inputs["powershell_host"]["version"] = "7.5.2"
+        self.reuse(current, inputs, exit_code=2)
+        self.write("src/app.js", "unused();\n")
+        inputs = self.inputs("eslint", ["src/app.js"])
+        inputs["max_warnings"] = 0
+        report = [eslint_file("src/app.js", [eslint_message(severity=1)])]
+        current = self.capture_prepared("eslint", inputs, report, exit_status=1)
+        self.reuse(current, dict(inputs, max_warnings=1), exit_code=2)
 
     def test_compiler_clean_shifted_repeated_and_resolved_occurrences(self):
         for tool, report in (("dotnet", dotnet_report), ("clippy", clippy_report)):

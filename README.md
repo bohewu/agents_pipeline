@@ -79,13 +79,13 @@ Requires Codex CLI 0.145.0 or newer for managed multi-agent V2 dispatch and per-
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.59.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
+$tag = "v0.60.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.59.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
+tag="v0.60.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
 ```
 
 ### Claude Code (best effort)
@@ -93,13 +93,13 @@ tag="v0.59.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubu
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.59.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
+$tag = "v0.60.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.59.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
+tag="v0.60.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
 ```
 
 ### GitHub Copilot (best effort)
@@ -107,16 +107,16 @@ tag="v0.59.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.github
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.59.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
+$tag = "v0.60.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.59.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
+tag="v0.60.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
 ```
 
-Release invariant: `VERSION=0.59.0` must release as `v0.59.0`.
+Release invariant: `VERSION=0.60.0` must release as `v0.60.0`.
 
 <!-- END current-release -->
 
@@ -429,29 +429,53 @@ Select a policy for each affected module without changing the workflow flag or p
 
 For example, a user can request Ratchet for `api/` and explicitly accept its existing Ruff findings. Capture the actual in-scope working state before the first edit or lint setup, including dirty user files. Preserve the returned baseline path and SHA-256 through repairs, retries and same-run resume. Each later accepted run captures its own pre-change state. Unavailable or unsupported comparison evidence gives an Observe report and leaves an accepted Ratchet requirement unverified. An explicitly scoped PR comparison may use a reliable merge-base in an isolated state with equivalent lint evidence.
 
-The bundled comparator accepts reviewed pre-run facts and the unmodified structured report. From the repository root, with evidence paths outside the lint scope, use the following commands with the reviewed facts and capture hashes described in [Capture structured evidence](protocols/LINT_AUTO.md#capture-structured-evidence).
+Prepare an independently reviewed input manifest with the actual command, tool and version, scope, complete source inventory including clean files, effective configuration/dependency/environment files and nonsecret values, and planned additions or deletions. Review the planned path states and full inventory before edits and again afterward. The helper hashes reviewed inputs. Coverage and command selection require independent review. See [Capture structured evidence](protocols/LINT_AUTO.md#capture-structured-evidence) for the manifest and tool-specific proof requirements.
+
+For the reviewed Ruff example, from the repository root with `$evidence` pointing to an existing directory outside lint scope, capture the baseline before edits. Keep the returned prepared SHA-256 as `$prepared_sha256` and freshly review inputs after the authorized check, preserving its actual exit status and unmodified report.
 
 ```bash
+python3 "$HOME/.codex/agents-pipeline/tools/lint-ratchet.py" prepare \
+  --root . --inputs "$evidence/before.reviewed.json" --output "$evidence/before.prepared.json"
+# After successful preparation, run the actual reviewed command.
+lint_status=0
+ruff check --output-format json --no-cache api > "$evidence/before.report.json" 2> "$evidence/before.stderr" || lint_status=$?
+# After fresh input review, capture the original report.
 python3 "$HOME/.codex/agents-pipeline/tools/lint-ratchet.py" capture \
-  --root . --facts "$evidence/before.facts.json" --report "$evidence/before.report.json" \
-  --output "$evidence/baseline.json"
-# After changes, capture fresh current evidence with a new output path.
+  --root . --prepared "$evidence/before.prepared.json" --prepared-sha256 "$prepared_sha256" \
+  --inputs "$evidence/after-check.reviewed.json" --exit-status "$lint_status" \
+  --report "$evidence/before.report.json" --output "$evidence/baseline.json"
+```
+
+Repeat preparation and capture after edits using fresh evidence paths and `current.json` as the output. Keep the exact command argv, including any report destination specified in an argument. Use the returned baseline and current hashes below. Before repeating a check, verify a same-run current snapshot against freshly reviewed inputs. Reuse exit 0 establishes equivalence even if ordinary lint failed, and exit 2 means stale or unavailable. Refresh within existing authority or report the limitation. Compare against the same immutable baseline.
+
+```bash
+python3 "$HOME/.codex/agents-pipeline/tools/lint-ratchet.py" reuse \
+  --root . --inputs "$evidence/fresh.reviewed.json" \
+  --snapshot "$evidence/current.json" --snapshot-sha256 "$current_sha256" &&
 python3 "$HOME/.codex/agents-pipeline/tools/lint-ratchet.py" compare \
   --baseline "$evidence/baseline.json" --baseline-sha256 "$baseline_sha256" \
   --current "$evidence/current.json" --current-sha256 "$current_sha256"
 ```
 
+Legacy `--facts` capture remains supported as an alternative to prepared capture.
+
+```bash
+python3 "$HOME/.codex/agents-pipeline/tools/lint-ratchet.py" capture \
+  --root . --facts "$evidence/before.facts.json" --report "$evidence/before.report.json" \
+  --output "$evidence/baseline.json"
+```
+
 Comparison exit 0 indicates a comparable result with zero introduced and unknown occurrences, 1 indicates introduced debt, and 2 indicates unavailable comparison evidence. Report the selected policy, ordinary lint exit verdict, comparison outcome, existing/introduced/resolved/unknown counts and evidence limitations separately. Required CI checks keep their own verdicts even when Ratchet passes. Simple uses temporary evidence through review or repair; other execution workflows reuse run-local evidence.
 
-Hash all selected files before each check, including clean inputs. Use the reviewed local `eslint --format json --no-cache` for [React and Next.js reports](protocols/LINT_AUTO.md#react-and-nextjs-reports), preserving JSX and TSX results and warning limits. A new warning can fail Ratchet even when ESLint exits 0.
+Use the reviewed local `eslint --format json --no-cache` for [React and Next.js reports](protocols/LINT_AUTO.md#react-and-nextjs-reports), preserving JSX and TSX results and warning limits. A new warning can fail Ratchet even when ESLint exits 0.
 
 For [ShellCheck and actionlint reports](protocols/LINT_AUTO.md#shellcheck-and-actionlint-reports), collect `shellcheck --format=json1` or `actionlint -format '{{json .}}'` on explicit inputs. ShellCheck uses Unicode code-point ranges. Direct actionlint rules use UTF-8 byte positions. Nested ShellCheck or Pyflakes findings at YAML `run` keys lack a reliable script location and make comparison unavailable. Preserve the ordinary check even when collecting direct rules separately.
 
 For [PSScriptAnalyzer reports](protocols/LINT_AUTO.md#psscriptanalyzer-reports), run `tools/lint-psscriptanalyzer.ps1` with `-ReportPath` and explicit files under the reviewed Windows PowerShell 5.1 or PowerShell 7.x host. Keep the same module version and exact `powershell_host` edition and version. The collector verifies source hashes and reports UTF-16 extents. For all three tools expect exit 0 for clean input and 1 for any findings, including informational diagnostics. Failed collection or incomplete analysis cannot establish a comparison.
 
-For [Stylelint and HTML-Validate reports](protocols/LINT_AUTO.md#stylelint-and-html-validate-reports), hash every covered file before running the local check, including clean files. Stylelint 18.2 normally emits JSON on stderr. Use `stylelint --formatter json --output-file "$report" src/main.css` and expect exit 0 or 2. HTML-Validate 11.30 omits clean files and can append warning-limit text to stdout. Use `html-validate --formatter "json=$report" src/index.html` and expect exit 0 or 1. Collect a fresh report for each check and independently verify coverage. Errors or excess warnings must explain the nonzero status. Parser failures and incomplete evidence make comparison unavailable.
+For [Stylelint and HTML-Validate reports](protocols/LINT_AUTO.md#stylelint-and-html-validate-reports), include every covered file in the manifest, including clean files. Stylelint 18.2 normally emits JSON on stderr. Use `stylelint --formatter json --output-file "$report" src/main.css` and expect exit 0 or 2. HTML-Validate 11.30 omits clean files and can append warning-limit text to stdout. Use `html-validate --formatter "json=$report" src/index.html` and expect exit 0 or 1. Collect a fresh report for each check and independently verify coverage. Errors or excess warnings must explain the nonzero status. Parser failures and incomplete evidence make comparison unavailable.
 
-For .NET and Clippy, the facts include the reviewed single compilation unit, complete evaluated source coverage (including clean files), and a successful compiler process with fresh structured report evidence. Unsupported or incomplete evidence uses Observe reporting. See [Compiler reports](protocols/LINT_AUTO.md#compiler-reports) for the exact unit fields, safe build command examples and format limitations.
+For .NET and Clippy, prepare the reviewed single compilation unit and complete evaluated source coverage (including clean files). Capture requires proof of actual successful compilation with fresh structured report evidence. Unsupported or incomplete evidence uses Observe reporting. See [Compiler reports](protocols/LINT_AUTO.md#compiler-reports) for the exact unit fields, safe build command examples and format limitations.
 
 ### Lint Bootstrap
 

@@ -109,10 +109,12 @@ def findings_exit_status(tool):
     return 2 if tool == "stylelint" else 1
 
 
-def reviewed_compilation(facts):
+def reviewed_compilation(facts, prepared):
     compilation = facts.get("compilation")
-    require(isinstance(compilation, dict) and set(compilation) == {"complete", "proof", "unit"}
-            and compilation["complete"] is True and nonempty(compilation["proof"]),
+    require(isinstance(compilation, dict) and (
+            (prepared and set(compilation) == {"unit"}) or
+            (set(compilation) == {"complete", "proof", "unit"}
+             and compilation["complete"] is True and nonempty(compilation["proof"]))),
             "Missing reviewed complete compilation proof")
     unit = compilation["unit"]
     require(isinstance(unit, dict), "Missing reviewed compilation unit")
@@ -135,10 +137,10 @@ def reviewed_compilation(facts):
     if not dotnet:
         require(bool(unit["target_kind"]) and unit["features"] == sorted(unit["features"]),
                 "Invalid target kind or noncanonical compilation features")
-    return compilation
+    return {"unit": unit} if prepared else compilation
 
 
-def reviewed_facts(facts):
+def reviewed_facts(facts, *, prepared=False):
     require(isinstance(facts, dict), "Expected reviewed evidence object")
     for name in ("repository", "version"):
         require(nonempty(facts.get(name)), f"Missing reviewed {name}")
@@ -148,12 +150,8 @@ def reviewed_facts(facts):
             "Missing reviewed command argv")
     for name in ("working_directory", "scope"):
         relative_path(facts.get(name), directory=True)
-    for name in ("configuration_sha256", "dependencies_sha256", "environment_sha256", "report_sha256"):
+    for name in ("configuration_sha256", "dependencies_sha256", "environment_sha256"):
         require(is_digest(facts.get(name)), f"Missing or invalid reviewed {name}")
-    require(integer(facts.get("exit_status")) and facts["exit_status"] in (0, findings_exit_status(facts["tool"])),
-            "Unsupported lint exit status")
-    if facts["tool"] in COMPILER_TOOLS:
-        require(facts["exit_status"] == 0, "Compiler lint check did not complete successfully")
     max_warnings = facts.get("max_warnings", -1)
     require(integer(max_warnings, -1) and (facts["tool"] in ("eslint", *WEB_TOOLS) or max_warnings == -1),
             "Invalid effective warning limit")
@@ -182,16 +180,65 @@ def reviewed_facts(facts):
     reviewed = {"repository": facts["repository"], "tool": facts["tool"], "version": facts["version"],
             "command": command, "working_directory": facts["working_directory"], "scope": facts["scope"],
             "configuration_sha256": facts["configuration_sha256"], "dependencies_sha256": facts["dependencies_sha256"],
-            "environment_sha256": facts["environment_sha256"], "report_sha256": facts["report_sha256"],
-            "exit_status": facts["exit_status"], "max_warnings": max_warnings,
+            "environment_sha256": facts["environment_sha256"], "max_warnings": max_warnings,
             "report_root": report_root, "coverage": {"complete": True, "proof": coverage["proof"],
                                                       "files": files, "absent": sorted(absent)}}
+    if not prepared:
+        require(is_digest(facts.get("report_sha256")), "Missing or invalid reviewed report_sha256")
+        require(integer(facts.get("exit_status")) and facts["exit_status"] in (0, findings_exit_status(facts["tool"])),
+                "Unsupported lint exit status")
+        if facts["tool"] in COMPILER_TOOLS:
+            require(facts["exit_status"] == 0, "Compiler lint check did not complete successfully")
+        reviewed.update(report_sha256=facts["report_sha256"], exit_status=facts["exit_status"])
     if facts["tool"] in COMPILER_TOOLS:
-        reviewed["compilation"] = reviewed_compilation(facts)
+        reviewed["compilation"] = reviewed_compilation(facts, prepared)
     if facts["tool"] == "psscriptanalyzer":
         lint_ratchet_psscriptanalyzer.validate_identity(facts, require)
         reviewed["powershell_host"] = facts["powershell_host"]
     return reviewed
+
+
+def reviewed_paths(names):
+    require(isinstance(names, list) and all(nonempty(name) for name in names)
+            and len(set(names)) == len(names), "Expected a list of unique reviewed paths")
+    return names
+
+
+def file_hashes(root, names, scope=None):
+    files = {}
+    for name in reviewed_paths(names):
+        path = local_path(root, name)
+        require(scope is None or in_scope(name, scope), "Covered source outside reviewed scope")
+        require(path.is_file(), "Reviewed input is missing or not a regular file")
+        files[name] = digest(path.read_bytes())
+    return files
+
+
+def live_inputs(root, path):
+    """Hash the reviewed selection and identities without inferring either from a report."""
+    inputs = read_json(path.read_bytes())
+    require(isinstance(inputs, dict), "Expected reviewed inputs")
+    require(inputs.get("report_root", str(root)) == str(root), "Report root differs from actual checkout")
+    inputs["report_root"] = str(root)
+    relative_path(inputs.get("scope"), directory=True)
+    coverage = inputs.get("coverage")
+    require(isinstance(coverage, dict) and set(coverage) <= {"complete", "proof", "files", "planned"},
+            "Invalid reviewed coverage")
+    files = file_hashes(root, coverage.get("files"), inputs["scope"])
+    planned = reviewed_paths(coverage.get("planned", []))
+    coverage.update(files=files, absent=sorted(set(planned) - files.keys()))
+
+    identities = inputs.get("identity_inputs")
+    require(isinstance(identities, dict) and set(identities) == {"configuration", "dependencies", "environment"},
+            "Missing or invalid reviewed identity inputs")
+    for name, identity in identities.items():
+        require(isinstance(identity, dict) and set(identity) == {"files", "values"}
+                and isinstance(identity["values"], dict) and all(nonempty(key) for key in identity["values"])
+                and (identity["files"] or identity["values"]), f"Missing or invalid {name} inputs")
+        content = {"files": file_hashes(root, identity["files"]), "values": identity["values"]}
+        inputs[name + "_sha256"] = digest(json.dumps(content, sort_keys=True, separators=(",", ":"),
+                                                    allow_nan=False).encode())
+    return inputs
 
 
 def report_path(raw, facts):
@@ -252,8 +299,6 @@ def source_evidence(root, facts):
         sources[name] = {"sha256": expected, "lines": lines}
         if facts["tool"] == "actionlint":
             sources[name]["utf8_columns"] = columns
-    for name in facts["coverage"]["absent"]:
-        require(not local_path(root, name).exists(), "Claimed absent source exists")
     return sources
 
 
@@ -348,15 +393,25 @@ def check_exit_status(facts, diagnostics):
     require(facts["exit_status"] == expected, "Lint exit status conflicts with structured diagnostics")
 
 
-def capture(root, facts, report_bytes):
-    require(isinstance(facts, dict), "Expected reviewed evidence object")
-    facts = reviewed_facts({"report_root": str(root), **facts})
+def check_checkout(root, facts):
     for directory in (facts["scope"], facts["working_directory"]):
         require(local_path(root, directory).is_dir(), "Missing reviewed scope or working directory")
     if facts["tool"] in COMPILER_TOOLS:
         unit = facts["compilation"]["unit"]
         unit_path = unit["project"] if facts["tool"] == "dotnet" else unit["manifest"]
         require(local_path(root, unit_path).is_file(), "Missing reviewed compilation project or manifest")
+    for name in facts["coverage"]["absent"]:
+        try:
+            local_path(root, name).stat()
+        except FileNotFoundError:
+            continue
+        raise Unavailable("Claimed absent source exists")
+
+
+def capture(root, facts, report_bytes):
+    require(isinstance(facts, dict), "Expected reviewed evidence object")
+    facts = reviewed_facts({"report_root": str(root), **facts})
+    check_checkout(root, facts)
     require(digest(report_bytes) == facts["report_sha256"], "Report bytes do not match reviewed command output")
     sources = source_evidence(root, facts)
     if facts["tool"] in ADAPTERS:
@@ -376,11 +431,15 @@ def capture(root, facts, report_bytes):
     return {"snapshot_version": 1, "facts": facts, "sources": sources, "diagnostics": diagnostics}
 
 
-def load_snapshot(path, expected):
-    require(is_digest(expected), "Invalid snapshot SHA-256 reference")
+def load_immutable(path, expected):
+    require(is_digest(expected), "Invalid evidence SHA-256 reference")
     data = path.read_bytes()
-    require(digest(data) == expected, "Snapshot bytes do not match immutable reference")
-    snapshot = read_json(data)
+    require(digest(data) == expected, "Evidence bytes do not match immutable reference")
+    return read_json(data)
+
+
+def load_snapshot(path, expected):
+    snapshot = load_immutable(path, expected)
     require(isinstance(snapshot, dict) and type(snapshot.get("snapshot_version")) is int
             and snapshot["snapshot_version"] == 1, "Unsupported snapshot format")
     facts = reviewed_facts(snapshot.get("facts"))
@@ -465,9 +524,7 @@ def add_finding(result, classification, before=None, after=None):
     result["findings"].append({"classification": classification, "baseline": before, "current": after})
 
 
-def compare(baseline, current):
-    result = result_shell(baseline, current)
-    old, new = baseline["facts"], current["facts"]
+def identity_differences(old, new):
     identity = ("repository", "tool", "version", "command", "working_directory", "scope",
                 "configuration_sha256", "dependencies_sha256", "environment_sha256", "max_warnings")
     differences = [name for name in identity if old[name] != new[name]]
@@ -475,6 +532,23 @@ def compare(baseline, current):
         differences.append("compilation.unit")
     if old.get("powershell_host") != new.get("powershell_host"):
         differences.append("powershell_host")
+    return differences
+
+
+def require_equivalent(saved, live):
+    differences = identity_differences(saved, live)
+    if saved["report_root"] != live["report_root"]:
+        differences.append("report_root")
+    for name in ("files", "absent"):
+        if saved["coverage"][name] != live["coverage"][name]:
+            differences.append("coverage." + name)
+    require(not differences, "Changed lint inputs: " + ", ".join(differences))
+
+
+def compare(baseline, current):
+    result = result_shell(baseline, current)
+    old, new = baseline["facts"], current["facts"]
+    differences = identity_differences(old, new)
     old_sources, new_sources = baseline["sources"], current["sources"]
     removed = set(old_sources) - set(new_sources)
     added = set(new_sources) - set(old_sources)
@@ -540,36 +614,80 @@ def print_result(result):
     print(json.dumps(result, indent=2, sort_keys=True))
 
 
+def seal(path, evidence):
+    data = (json.dumps(evidence, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    with path.open("xb") as file:
+        file.write(data)
+    return digest(data)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="operation", required=True)
+    prepare_parser = commands.add_parser("prepare", help="Seal reviewed lint inputs before the command")
     capture_parser = commands.add_parser("capture", help="Capture reviewed complete output and source fingerprints")
-    capture_parser.add_argument("--root", type=Path, default=Path.cwd(), help="Checkout containing the reviewed sources")
-    capture_parser.add_argument("--facts", type=Path, required=True, help="Reviewed command, identity and coverage JSON")
+    reuse_parser = commands.add_parser("reuse", help="Check current evidence against freshly reviewed inputs")
+    for command in (prepare_parser, capture_parser, reuse_parser):
+        command.add_argument("--root", type=Path, default=Path.cwd(), help="Checkout containing the reviewed sources")
+        command.add_argument("--inputs", type=Path, required=command is not capture_parser,
+                             help="Independently reviewed selection and effective identity inputs JSON")
+    prepare_parser.add_argument("--output", type=Path, required=True, help="New prepared facts (exclusive creation)")
+    source = capture_parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--facts", type=Path, help="Reviewed command, identity and coverage JSON")
+    source.add_argument("--prepared", type=Path, help="Sealed pre-command facts")
+    capture_parser.add_argument("--prepared-sha256", help="SHA-256 from prepare output")
+    capture_parser.add_argument("--exit-status", type=int, help="Actual lint exit status")
     capture_parser.add_argument("--report", type=Path, required=True, help="Unmodified structured report from the reviewed command")
     capture_parser.add_argument("--output", type=Path, required=True, help="New snapshot (exclusive creation)")
+    reuse_parser.add_argument("--snapshot", type=Path, required=True, help="Current snapshot from this run")
+    reuse_parser.add_argument("--snapshot-sha256", required=True, help="SHA-256 from capture output")
     compare_parser = commands.add_parser("compare", help="Compare two captured snapshots without modifying either")
     for side in ("baseline", "current"):
         compare_parser.add_argument("--" + side, type=Path, required=True)
         compare_parser.add_argument("--" + side + "-sha256", required=True, help="SHA-256 from capture output")
     args = parser.parse_args()
-    if args.operation == "capture":
-        lint = ordinary()
+    if args.operation != "compare":
+        lint = ordinary(getattr(args, "exit_status", None))
         try:
-            facts = read_json(args.facts.read_bytes())
-            if isinstance(facts, dict):
-                lint = ordinary(facts.get("exit_status"))
+            if args.operation == "capture" and args.facts:
+                require(args.inputs is None and args.prepared_sha256 is None and args.exit_status is None,
+                        "Cannot combine --facts with prepared capture options")
+                facts = read_json(args.facts.read_bytes())
+                if isinstance(facts, dict):
+                    lint = ordinary(facts.get("exit_status"))
             root = args.root.resolve()
             require(root.is_dir(), "Expected repository directory")
-            snapshot = capture(root, facts, args.report.read_bytes())
-            data = (json.dumps(snapshot, indent=2, sort_keys=True) + "\n").encode("utf-8")
-            with args.output.open("xb") as file:
-                file.write(data)
-            print_result({"status": "captured", "snapshot": str(args.output), "sha256": digest(data), "ordinary_lint": lint})
+            if args.operation in ("prepare", "reuse"):
+                live = reviewed_facts(live_inputs(root, args.inputs), prepared=True)
+                check_checkout(root, live)
+                if args.operation == "prepare":
+                    print_result({"status": "prepared", "prepared": str(args.output), "sha256": seal(args.output, live)})
+                else:
+                    saved = load_snapshot(args.snapshot, args.snapshot_sha256)["facts"]
+                    require_equivalent(saved, live)
+                    print_result({"status": "reusable", "snapshot": str(args.snapshot), "sha256": args.snapshot_sha256,
+                                  "ordinary_lint": ordinary(saved["exit_status"]),
+                                  "equivalence": "Verified snapshot, matching command and identities, checkout, "
+                                                 "full covered file hashes and verified absences"})
+                return 0
+
+            report = args.report.read_bytes()
+            if args.prepared:
+                require(args.inputs and args.prepared_sha256 and args.exit_status is not None,
+                        "Prepared capture requires --inputs, --prepared-sha256 and --exit-status")
+                prepared = load_immutable(args.prepared, args.prepared_sha256)
+                require(prepared == reviewed_facts(prepared, prepared=True), "Invalid prepared evidence")
+                facts = live_inputs(root, args.inputs)
+                facts.update(report_sha256=digest(report), exit_status=args.exit_status)
+            snapshot = capture(root, facts, report)
+            if args.prepared:
+                require_equivalent(prepared, snapshot["facts"])
+            print_result({"status": "captured", "snapshot": str(args.output), "sha256": seal(args.output, snapshot),
+                          "ordinary_lint": lint})
             return 0
-        except (Unavailable, OSError, RuntimeError, UnicodeError) as error:
+        except (ValueError, OSError, RuntimeError) as error:
             print_result({"status": "unavailable", "ordinary_lint": lint,
-                          "evidence_limitations": [str(error) if isinstance(error, Unavailable) else "Cannot read or create capture evidence"]})
+                          "evidence_limitations": [str(error) if isinstance(error, Unavailable) else "Cannot read or create lint evidence"]})
             return 2
 
     snapshots = {}

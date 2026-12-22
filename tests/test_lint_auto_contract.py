@@ -126,6 +126,14 @@ class LintAutoContractTest(unittest.TestCase):
 
     def test_policy_and_capture_protocol_survives_support_projection(self) -> None:
         protocol = (REPO_ROOT / PROTOCOL).read_text(encoding="utf-8")
+        prepared_guidance = (
+            '"identity_inputs":', '"planned":', "including clean files",
+            "prepare --root .", "--prepared-sha256", "--exit-status",
+            "actual successful compilation", "reuse --root .", "--snapshot-sha256",
+            "Exit 0 means reusable, including when ordinary lint failed",
+            "Never revalidate historical baseline facts against the edited checkout",
+            "same original baseline", "reuse reference and basis", "capture --facts",
+        )
         for phrase in (
             "| Strict |", "| Observe |", "| Ratchet |",
             "explicitly accepts existing lint debt in the specified module",
@@ -147,6 +155,7 @@ class LintAutoContractTest(unittest.TestCase):
             "--no-restore --no-incremental", "%2cversion=2.1",
             "--locked --offline --message-format=json",
             "including clean files", "single final successful",
+            *prepared_guidance,
         ):
             self.assertIn(phrase, protocol)
         with tempfile.TemporaryDirectory() as tmp:
@@ -173,8 +182,21 @@ class LintAutoContractTest(unittest.TestCase):
             cli = subprocess.run([sys.executable, str(helper), "--help"], cwd=target,
                                  capture_output=True, text=True, timeout=10)
             self.assertEqual(cli.returncode, 0, cli.stderr or cli.stdout)
+            for operation, flags in (
+                ("prepare", ("--root", "--inputs", "--output")),
+                ("capture", ("--facts", "--prepared", "--prepared-sha256", "--exit-status", "--report")),
+                ("reuse", ("--root", "--inputs", "--snapshot", "--snapshot-sha256")),
+            ):
+                self.assertIn(operation, cli.stdout)
+                help_result = subprocess.run([sys.executable, str(helper), operation, "--help"], cwd=target,
+                                             capture_output=True, text=True, timeout=10)
+                self.assertEqual(help_result.returncode, 0, help_result.stderr or help_result.stdout)
+                for flag in flags:
+                    self.assertIn(flag, help_result.stdout)
             projected_protocol = (target / PROTOCOL).read_text(encoding="utf-8")
             self.assertIn(helper.as_posix(), projected_protocol)
+            for phrase in prepared_guidance:
+                self.assertIn(phrase, projected_protocol)
             self.assertIn("stylelint --formatter json --output-file", projected_protocol)
             self.assertIn('html-validate --formatter "json=', projected_protocol)
             self.assertIn("postcss-html", projected_protocol)

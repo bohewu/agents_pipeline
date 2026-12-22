@@ -53,6 +53,7 @@ Ratchet supports ESLint, Ruff, Stylelint and HTML-Validate JSON reports, .NET Ro
 For each affected module where comparison is authorized and applicable, the orchestrator arranges baseline capture at the existing pre-edit handoff, using the selected safe check and the actual pre-change working state including preexisting dirty and untracked user files in scope. Capture before the first authorized task edit, including any Lint Bootstrap mutation, and before parallel implementation starts. Refine scope while it is still untouched. Keep checks within authorized module boundaries, and serialize capture, edits and verification that share a source or dependency root so each report represents one stable state.
 
 - For workflows with a run directory, store the baseline in that run's existing evidence area; for Simple, use temporary evidence and the existing in-memory handoff and notes, retaining it through any Adaptive wrapper review or repair and cleaning it up at terminal completion. No permanent baseline, telemetry store, new workflow artifact type or new task is needed.
+- Identify planned source additions and deletions before edits, while their original path state can be verified. Carry those planned paths into the current evidence review. Choose a stable command covering the intended scope. A changed explicit file-list command still breaks comparison identity, and simultaneous removals and additions may have unknown rename mappings.
 - Seal the baseline with the snapshot path and SHA-256 returned by capture. Hand the same immutable reference, selected policy, original acceptance reference, command identity and scope to every affected implementation, verification, retry, repair and reviewer handoff. Never overwrite the baseline. On same-run resume verify the original reference and reuse it. If a scope has already been modified before baseline capture or its original evidence is missing or unverifiable on resume, report Observe and its limitation. Never reconstruct a baseline from an already modified task state.
 - When inputs change, refresh only current evidence and compare to that same original baseline. A subsequent separately accepted run captures a fresh baseline from its actual starting state, so resolved debt cannot silently return.
 - Use a PR merge-base only when comparison to that PR is explicitly authorized and scoped, and the correct target/base and merge-base can be established unambiguously. Obtain equivalent lint evidence in an isolated state of that commit with reviewed compatible tool, configuration, dependencies and environment, without switching, resetting, stashing or otherwise modifying the user's checkout. Observe and disclose the limitation if the base, isolated execution, or comparable evidence cannot be established. Clean up temporary isolation resources.
@@ -60,13 +61,13 @@ For each affected module where comparison is authorized and applicable, the orch
 
 ### Capture structured evidence
 
-Use the bundled `tools/lint-ratchet.py` from the same trusted support bundle as this protocol. It reads reviewed facts, report bytes and current sources, creates a new snapshot exclusively, and returns its path, SHA-256 and ordinary lint result. It never invokes the linter or proves coverage on its own.
+Use the bundled `tools/lint-ratchet.py` from the same trusted support bundle as this protocol. `prepare` hashes independently reviewed inputs and seals pre-command facts. `capture` verifies the prepared reference and freshly reviewed inputs, hashes unmodified report bytes, creates a new snapshot exclusively, and returns its path, SHA-256 and ordinary lint result. The helper never invokes the linter or infers scope, coverage or effective identities.
 
 Review the applicable local command and complete effective configuration, including inherited settings and ignore rules, plugins, dependency identity and environment. When equivalent check-only invocations are supported by the reviewed installed version, ESLint accepts `--format json --no-cache`, and Ruff accepts `check --output-format json --no-cache`. Preserve meaningful scope, rules and warning limits. Capture unmodified full JSON stdout, stderr separately and the actual process exit status (including 1 for findings); do not pipe through a filter or suppress a failure. Run any separately required ordinary check as required.
 
-For each snapshot, construct the facts JSON from independently reviewed evidence. Before the command, record the complete covered source inventory and hash every file, including clean files. ESLint must report every covered file, and Ruff's diagnostics-only JSON requires independent full file coverage, for example a verified `ruff check --show-files` inventory using equivalent selection settings and confirmed exclusions. Record planned absent paths after checking actual absence in that state, including anticipated additions in the baseline and deleted paths in the current snapshot. If a new path was unforeseen and the original baseline lacks proof of its absence, comparison is unavailable; never append an absence claim after edits. Verify the source hashes, configuration, dependencies, environment and coverage remain unchanged during the check and until capture. Concurrent mutation, partial execution, ambiguous inventory or an unverified report means unavailable evidence.
+For each snapshot, independently review the complete covered source inventory, including clean files. ESLint must report every covered file, and Ruff's diagnostics-only JSON requires independent full file coverage, for example a verified `ruff check --show-files` inventory using equivalent selection settings and confirmed exclusions. Include anticipated additions and deletions in the optional `coverage.planned` array. An existing planned path must appear in `coverage.files`; an absent planned path is checked for actual absence. In the baseline this records absent additions and existing deletion candidates. After edits, freshly review the full inventory with the same planned paths, including existing additions and verified absences of deleted files. If a new path was unforeseen and the original baseline lacks proof of its absence, comparison is unavailable; never append an absence claim after edits. Never revalidate historical baseline facts against the edited checkout to establish prior absence.
 
-Create the reviewed facts at the same time as the inputs are observed, then add the report hash and actual exit status immediately after the command. For example, in a repository where a reviewed local Ruff command covers only `api/`, an illustrative facts object is
+Create a reviewed input manifest at the time the inputs are observed. For example, in a repository where a reviewed local Ruff command covers only `api/` and `api/new.py` is planned, an illustrative manifest is
 
 ```json
 {
@@ -76,20 +77,24 @@ Create the reviewed facts at the same time as the inputs are observed, then add 
   "command": ["ruff", "check", "--output-format", "json", "--no-cache", "api"],
   "working_directory": ".",
   "scope": "api",
-  "configuration_sha256": "<SHA-256 of reviewed effective configuration identity>",
-  "dependencies_sha256": "<SHA-256 of reviewed dependency identity>",
-  "environment_sha256": "<SHA-256 of reviewed environment identity>",
+  "identity_inputs": {
+    "configuration": {"files": ["ruff.toml"], "values": {"options": "<reviewed effective options>"}},
+    "dependencies": {"files": ["requirements-dev.lock"], "values": {"installed": "<reviewed actual dependency identity>"}},
+    "environment": {"files": [], "values": {"platform": "<reviewed platform and relevant environment identity>"}}
+  },
   "coverage": {
     "complete": true,
     "proof": "<reviewed full-file inventory and exclusion evidence>",
-    "files": {"api/main.py": "<pre-run SHA-256 of file bytes>"},
-    "absent": ["api/new.py"]
+    "files": ["api/main.py"],
+    "planned": ["api/new.py"]
   },
   "max_warnings": -1
 }
 ```
 
-Populate every placeholder with actual reviewed facts. Include all covered source paths and only verified absent paths. Use stable, reproducible SHA-256 hashes of the complete reviewed identities (tool resolution, effective options and configuration content, relevant locked and actual dependencies, platform and relevant environment), excluding transient checkout/evidence directory names from logical identity and keeping secrets out of evidence. Source-file hashes and the report hash use actual bytes. Paths in facts use repository-relative forward slashes. `report_root` is optional and defaults to the capture root. When report paths refer to an isolated checkout or a different OS root, supply the verified absolute original report root and the matching source state. Use the same logical repository ID across the two states. For ESLint, Stylelint and HTML-Validate, supply the effective `max_warnings` (-1 for no limit). Ruff uses -1.
+Populate every placeholder and inventory with actual reviewed facts. Set `coverage.complete` to true with nonempty reviewed `coverage.proof` and the complete `coverage.files` array. Each `identity_inputs` category requires a `files` array and a `values` map containing reviewed nonsecret effective identity values, with at least one file or value per category. Include the complete relevant tool resolution, effective options and configuration content, locked and actual dependencies, platform and environment. The helper hashes listed file bytes and the reviewed values deterministically per category, without storing raw identity values in prepared facts or snapshots. Exclude transient checkout/evidence directory names from logical identity and keep secrets out of the manifest. Use canonical repository-relative paths with forward slashes, regular files and no symlink paths. `report_root` defaults to the actual checkout root and, if supplied, must match it. Use the same logical repository ID across the two states. For ESLint, Stylelint and HTML-Validate, supply the effective `max_warnings` (-1 for no limit). Ruff uses -1.
+
+Run the reviewed authorized command with stable inputs between `prepare` and `capture`. After it finishes, independently review the complete inventory, planned paths and effective identities again in a fresh manifest; inspect the unmodified report and execution evidence. Concurrent mutation, partial execution, ambiguous inventory or an unverified report means unavailable evidence. Capture requires the same command argv, working directory, scope, source hashes, verified absences, report root and effective identities as prepared. Reviewed proof wording may change.
 
 #### React and Next.js reports
 
@@ -109,7 +114,7 @@ actionlint -format '{{json .}}' .github/workflows/build.yml .github/workflows/cl
   > "$evidence/actions.json" 2> "$evidence/actions.stderr" || actions_status=$?
 ```
 
-For `shellcheck` and `actionlint` set `max_warnings` to -1. Exit 0 requires a clean report and exit 1 requires findings. All other statuses are unavailable for comparison. Both formats omit clean files. Independently verify complete analysis and exclusions, record that evidence in `coverage.proof` and hash every input in `coverage.files`, even for an empty report. Bind effective settings, dependencies and any nested tool versions and options to the reviewed identities. Use the exact report bytes for `report_sha256` and `--report`.
+For `shellcheck` and `actionlint` set `max_warnings` to -1. Exit 0 requires a clean report and exit 1 requires findings. All other statuses are unavailable for comparison. Both formats omit clean files. Independently verify complete analysis and exclusions, record that evidence in `coverage.proof` and include every input in `coverage.files`, even for an empty report. Bind effective settings, dependencies and any nested tool versions and options to the reviewed identities. Use the exact report bytes for `--report`.
 
 - **ShellCheck 0.12.0** emits a JSON1 object with a `comments` array. Use one-based Unicode code-point ranges, counting a tab as one. Error maps to 2, warning to 1 and info or style to 0. Even info or style alone means exit 1. Include relevant sourced files in the reviewed inventory. Unresolved or dynamic sources, unknown dialects, SC1000-series diagnostics, SC2148 and SC2187 prevent comparison.
 - **actionlint 1.7.12** emits an array. Direct rule findings use severity 2 and a one-based UTF-8 byte column at a character boundary. The point identifies the occurrence. `end_column` is display information only. Unsupported rules, `syntax-check` failures and nested `shellcheck` or `pyflakes` findings are unavailable. Nested findings can point to a YAML `run` key without identifying the script occurrence. Never filter them from a report. If separately authorized to compare direct rules, collect that same reviewed scope before and after with `-shellcheck= -pyflakes=` and the JSON format above. Preserve the full ordinary actionlint run and any required nested checks, including their failures.
@@ -130,7 +135,7 @@ $lintStatus = $LASTEXITCODE
 
 In the common facts use `"tool": "psscriptanalyzer"`, the actual module `version`, `"max_warnings": -1` and the actual `powershell_host`, for example `{"edition":"Desktop","version":"5.1.26100.10248"}` or `{"edition":"Core","version":"7.6.11"}`. Keep separate baselines per host. Capture verifies the reported module and host against these reviewed values. Changing either edition or exact version makes comparison unavailable. Keep the command argv identical across captures, including the report destination. Save the previous raw report separately and confirm the destination is absent before each run.
 
-Use the dedicated UTF-8 JSON file without a BOM for `report_sha256` and `--report`. Check the collector's stdout and stderr separately. The collector imports the existing module and invokes `Invoke-ScriptAnalyzer` without installation or fixes. It records complete file paths, hashes and diagnostics arrays including clean files. Verify these against the independent inventory. Source must decode consistently as UTF-8 in the chosen host. Each diagnostic needs a matching `ScriptPath` and `Extent.File`, one-based UTF-16 extent, rule, message and severity. Information or Info maps to 0, Warning to 1 and Error to 2. Exit 0 means clean, 1 means any findings and 2 means unavailable collection, including parse errors. Never use a report from a failed collection. Keep any separately required analyzer or CI verdict.
+Use the dedicated UTF-8 JSON file without a BOM for `--report`. Check the collector's stdout and stderr separately. The collector imports the existing module and invokes `Invoke-ScriptAnalyzer` without installation or fixes. It records complete file paths, hashes and diagnostics arrays including clean files. Verify these against the independent inventory. Source must decode consistently as UTF-8 in the chosen host. Each diagnostic needs a matching `ScriptPath` and `Extent.File`, one-based UTF-16 extent, rule, message and severity. Information or Info maps to 0, Warning to 1 and Error to 2. Exit 0 means clean, 1 means any findings and 2 means unavailable collection, including parse errors. Never use a report from a failed collection. Keep any separately required analyzer or CI verdict.
 
 #### Stylelint and HTML-Validate reports
 
@@ -153,14 +158,14 @@ template_status=0
   > "$evidence/template.stdout" 2> "$evidence/template.stderr" || template_status=$?
 ```
 
-Use each fresh JSON file's exact bytes for `report_sha256` and `--report`. Inspect stdout and stderr separately and record the corresponding actual exit status. Keep command argv stable across captures, including the destination. Retain prior evidence separately and verify the destination is absent before each run. Never filter mixed output or reuse a stale report. Avoid auto-fix, quiet modes and partial or cached results.
+Use each fresh JSON file's exact bytes for `--report`. Inspect stdout and stderr separately and record the corresponding actual exit status. Keep command argv stable across captures, including the destination. Retain prior evidence separately and verify the destination is absent before each run. Never filter mixed output or reuse a stale report. Avoid auto-fix, quiet modes and partial or cached results.
 
 | Reviewed tool | Complete report and ordinary verdict |
 | --- | --- |
 | `stylelint` (18.2) | The JSON formatter normally writes to stderr. Use `--output-file` and require one result per covered file, including clean files. Reject ignored, autofixed, duplicate or missing results, invalid options and inconsistent `errored` flags. Exit 2 means errors or too many warnings. Otherwise expect 0. |
 | `html-validate` (11.30) | The formatter omits clean files. Use `--formatter "json=…"` because a warning-limit message can follow JSON on stdout. Exit 1 means errors or too many warnings. Otherwise expect 0. |
 
-For HTML-Validate, independently verify the complete input list, exclusions, transform applicability and successful processing. Record that evidence in `coverage.proof` with `complete: true` and hash every selected file in `coverage.files`. Even `[]` needs this proof. Each reported file with findings must include its full original UTF-8 `source` matching the reviewed hash, consistent error and warning counts, and both fixable counts. A BOM, bare CR or transformed fragment in reported source makes comparison unavailable. The snapshot stores fingerprints only.
+For HTML-Validate, independently verify the complete input list, exclusions, transform applicability and successful processing. Record that evidence in `coverage.proof` with `complete: true` and include every selected file in `coverage.files`. Even `[]` needs this proof. Each reported file with findings must include its full original UTF-8 `source` matching the reviewed hash, consistent error and warning counts, and both fixable counts. A BOM, bare CR or transformed fragment in reported source makes comparison unavailable. The snapshot stores fingerprints only.
 
 Both adapters use one-based UTF-16 columns on original sources and normalize warnings to severity 1 and errors to 2. A nonnegative warning limit fails only when the warning count exceeds it. Reject inconsistent statuses, unsupported exits, parser or configuration failures, unknown rules and incomplete collection. This includes Stylelint `CssSyntaxError`, HTML-Validate `parser-error` and ESLint `vue/no-parsing-error` even when reported as nonfatal. Keep the ordinary lint verdict visible.
 
@@ -168,7 +173,7 @@ Both adapters use one-based UTF-16 columns on original sources and normalize war
 
 For compiler tools use `"tool": "dotnet"` or `"tool": "clippy"`, `"max_warnings": -1`, and all the common fields above. Capture requires an actual successful process exit status of 0, a complete fresh report for exactly one reviewed compilation unit and evidence that the relevant compiler and analyzers completed. Review the complete stdout, stderr and any build diagnostics. Failed or incomplete builds, analyzer or generator failures, ambiguous units, unsupported or external diagnostic locations and stale or unproven source coverage make comparison unavailable. A nonzero process status remains visible as an ordinary lint failure.
 
-Add a `compilation` object with `complete: true`, a nonempty `proof` describing reviewed successful compilation and coverage, and a `unit` object containing the precise identity below. The existing `coverage` object still independently describes all covered source files (including clean files) and verified absent paths. The report alone cannot establish this inventory. The exact reviewed unit and tool, command argv, scope, configuration, dependency and environment identities must match across snapshots. The proof describes the particular observed run and may differ between runs.
+For `prepare` and `reuse`, supply a `compilation` object with the reviewed `unit` identity below. For `capture`, the fresh manifest requires `complete: true` and a nonempty `proof` describing actual successful compilation and coverage in that object, along with the same unit. The existing `coverage` object still independently describes all covered source files (including clean files) and planned paths. The report alone cannot establish this inventory. The exact reviewed unit and tool, command argv, scope, configuration, dependency and environment identities must match across snapshots. The proof describes the particular observed run and may differ between runs.
 
 For a C# project, the unit has these four fields, with a repository-relative `.csproj` path inside scope and the actual evaluated target framework, configuration and platform.
 
@@ -223,33 +228,35 @@ cargo clippy --lib --locked --offline --message-format=json > "$evidence/before.
 
 Select the intended package, target, features, triple and profile as needed, preserving effective lint settings and collecting their actual identity. Verify the matching Cargo compiler artifact and the single final successful `build-finished` record, and confirm the warnings are from that unit. Review the actual full Rust source inventory, including clean files, modules, conditional inputs and relevant inclusions, and prove that compilation or cache reuse represents the current reviewed inputs and diagnostics. Use a fresh isolated target directory when necessary and clean up task-created build artifacts, preserving existing user artifacts. UTF-8 source-backed warnings use Unicode-character columns and one supported primary span (severity 1). Foreign compiler diagnostics, generated or macro-expansion locations without supported stable evidence, ambiguous artifacts or missing successful completion make comparison unavailable. The example assumes the dependencies and selected toolchain are already available. No downloads, changes to manifests or lockfiles, or installations are authorized.
 
-For both compiler formats record the pre-run hashes, completed compilation and report proof, digest of the full raw report and actual exit status in the facts JSON. Use the same capture and compare commands below, passing the respective SARIF file or JSON Lines file as `--report`. Preserve the original frozen baseline path and SHA-256 through changes, repairs and resume.
+For both compiler formats use the same prepare, capture and compare commands below, passing the respective SARIF file or JSON Lines file as `--report`. Supply the reviewed unit before execution and the actual completion proof and exit status after execution. Preserve the original frozen baseline path and SHA-256 through changes, repairs and resume.
 
 #### Capture and compare example
 
-For example, after inspecting the complete inventory and recording the pre-run facts in `"$evidence/before.facts.json"`, from the repository root run the reviewed command below. Here `evidence` is an existing run-local or temporary directory outside the lint scope. Use the actual selected command and verify the pre-run input evidence before capture.
+From the repository root, with `evidence` set to an existing run-local or temporary directory outside the lint scope, prepare the reviewed manifest above. Retain the returned prepared path and SHA-256 (`prepared_sha256` below). If preparation is unavailable, report the limitation and perform applicable authorized ordinary checks.
+
+```sh
+python3 "tools/lint-ratchet.py" prepare --root . \
+  --inputs "$evidence/before.reviewed.json" --output "$evidence/before.prepared.json"
+```
+
+Run the actual selected command in its reviewed working directory, recording the unmodified report, stderr and actual exit status. For the root-level Ruff example
 
 ```sh
 lint_status=0
 ruff check --output-format json --no-cache api > "$evidence/before.report.json" 2> "$evidence/before.stderr" || lint_status=$?
-python3 - "$evidence/before.facts.json" "$evidence/before.report.json" "$lint_status" <<'PY'
-import hashlib
-import json
-from pathlib import Path
-import sys
+```
 
-facts_path, report_path = map(Path, sys.argv[1:3])
-facts = json.loads(facts_path.read_text(encoding="utf-8"))
-facts["exit_status"] = int(sys.argv[3])
-facts["report_sha256"] = hashlib.sha256(report_path.read_bytes()).hexdigest()
-facts_path.write_text(json.dumps(facts), encoding="utf-8")
-PY
+Review freshly observed inputs in `after-check.reviewed.json`, including actual compiler completion proof when applicable, and capture from the repository root.
+
+```sh
 python3 "tools/lint-ratchet.py" capture --root . \
-  --facts "$evidence/before.facts.json" --report "$evidence/before.report.json" \
+  --prepared "$evidence/before.prepared.json" --prepared-sha256 "$prepared_sha256" \
+  --inputs "$evidence/after-check.reviewed.json" --exit-status "$lint_status" \
+  --report "$evidence/before.report.json" \
   --output "$evidence/baseline.json"
 ```
 
-The example preserves the linter's status even when the shell exits on errors. Capture exits 0 for a captured snapshot and 2 for unavailable evidence. Retain the immutable snapshot reference; discard raw reports (which may include source), transient facts and stderr when no longer needed by existing evidence requirements. The snapshot stores source and diagnostic fingerprints without raw source. Repeat with fresh current filenames after changes, preserving the baseline file and its original returned hash. Compare with the recorded capture hashes (shown as shell variables here).
+Prepare and capture use exclusive output paths and exit 0 on success or 2 for unavailable evidence. Capture records the actual lint status and computes `report_sha256` from the original report bytes. Retain the immutable snapshot reference and discard raw reports (which may include source), transient manifests, prepared facts and stderr when no longer needed by existing evidence requirements. The snapshot stores source and diagnostic fingerprints without raw source. Repeat with fresh preparation and current snapshot paths after changes, preserving the baseline file and its original returned hash. Keep command argv identical across baseline and current runs, including any report destination in the command. Retain prior reports separately and confirm the destination is absent before running again. Compare with the recorded capture hashes (shown as shell variables here).
 
 ```sh
 python3 "tools/lint-ratchet.py" compare \
@@ -258,6 +265,26 @@ python3 "tools/lint-ratchet.py" compare \
 ```
 
 The comparison emits JSON with `ordinary_lint` (baseline and current exit status and verdict), `comparison`, `comparable`, counts of existing, introduced, resolved and unknown occurrences, findings and evidence limitations. Comparison exit 0 means comparable with no introduced or unknown diagnostics, 1 means comparable with introduced diagnostics, and 2 means unavailable or incomparable. Reconcile the output with the selected policy and separate ordinary lint verdict. Existing and resolved counts cannot cancel introduced occurrences. Missing, ambiguous, invalid, unsupported or incompatible evidence is unavailable even when remaining counts happen to be zero. When comparison tooling is unavailable, continue ordinary lint and Observe reporting, disclosing the limitation.
+
+The legacy `capture --facts` command remains supported. Create manually reviewed facts from the actual pre-run inputs using `configuration_sha256`, `dependencies_sha256` and `environment_sha256` for the stable reviewed identity hashes, `coverage.files` as a path-to-source-hash map and `coverage.absent` for verified absent paths. Confirm the unchanged inputs after the command, add the exact report's `report_sha256`, actual `exit_status` and applicable compilation completion proof, then capture with the same adapter and comparison requirements. The legacy optional `report_root` may specify the verified absolute original report root for a different OS or isolated checkout with matching source state.
+
+```sh
+python3 "tools/lint-ratchet.py" capture --root . \
+  --facts "$evidence/before.facts.json" --report "$evidence/before.report.json" \
+  --output "$evidence/baseline.json"
+```
+
+#### Verify current evidence reuse
+
+Before skipping an applicable repeat check, freshly review the complete live input manifest and verify the immutable **current** snapshot reference from this run.
+
+```sh
+python3 "tools/lint-ratchet.py" reuse --root . \
+  --inputs "$evidence/fresh.reviewed.json" \
+  --snapshot "$evidence/current.json" --snapshot-sha256 "$current_sha256"
+```
+
+Exit 0 means reusable, including when ordinary lint failed. The result gives the unchanged reference, verified equivalence basis and saved ordinary lint verdict. Reuse checks the exact command, directory, scope, tool/version, warning limit, report root, reviewed effective identities, full covered file hashes, verified absences and applicable compilation unit or PowerShell host. It preserves the recorded completion proof, report hash and exit status. Proof wording may change. Exit 2 means stale or unavailable evidence. Refresh affected current evidence within existing authority or report the limitation. Retain or recompute the comparison against the same original baseline, with its immutable path and SHA-256. Reuse applies only to same-run current evidence, honoring all required ordinary checks and execution flags.
 
 ## Lint Bootstrap during implementation
 
@@ -328,6 +355,6 @@ Review each `proposal` against the original setup authority and separate `instal
 
 - Planning, analysis, blind or read-only modes stay within their existing access limits. Discovery grants no execution rights. Dry runs, `--no-test` and `verification = none` skip automatic execution. Preserve required warnings and disclose unverified requirements. In `--test-only`, use the requested verification scope without repairs.
 - After implementation and each admitted repair, reconcile discovery with actual task changes including additions, both sides of renames, deletions and affected shared configuration. Exclude unrelated working tree changes. Pass only existing files to file-based checks. Use the smallest applicable module check for deletions or shared changes. Documentation-only work with no applicable check needs no code lint.
-- Reuse evidence only for equivalent commands, directories, scope, environment and unchanged inputs including configuration and dependencies. Recheck affected inputs after edits or resume when equivalence cannot be established. Complete verification before review or delivery. Lint never replaces tests, review or Commit Guard.
-- Record source, requirement, directory, command, coverage and result (exit status and relevant diagnostics, reuse basis or skip reason) in existing evidence or notes. Implementation workers and test runners must also report selected policy and acceptance reference, ordinary lint result, baseline and current snapshot references, comparison outcome, existing/introduced/resolved/unknown counts (unavailable counts are unknown, never inferred zero) and evidence limitations. Reviewers verify scope, authority, immutable baseline provenance, current input equivalence and policy outcome using that evidence. No matching check, ambiguous selection, unavailable tools or unsafe commands mean an explicit skip for optional checks. A required check or accepted Ratchet requirement that failed or could not run remains failed or unverified under the existing review rules. Never report a skip or Observe result as a Ratchet pass.
+- Implementation workers and test runners prefer current snapshot reuse as described above when the freshly reviewed inputs and immutable reference establish equivalence. Pass the reuse result and unchanged comparison evidence to the reviewer, or refresh only affected current evidence when authorized, before review or delivery. For checks without structured snapshots, establish equivalence of commands, directories, scope and all relevant unchanged inputs using the existing evidence. Lint never replaces tests, review or Commit Guard.
+- Record source, requirement, directory, command, coverage and result (exit status and relevant diagnostics, reuse basis or skip reason) in existing evidence or notes. Implementation workers and test runners must also report selected policy and acceptance reference, ordinary lint result, baseline and current snapshot references, comparison outcome, existing/introduced/resolved/unknown counts (unavailable counts are unknown, never inferred zero) and evidence limitations. Reviewers verify scope, authority, immutable baseline provenance, current input equivalence (including the reuse reference and basis when applicable) and policy outcome using that evidence. No matching check, ambiguous selection, unavailable tools or unsafe commands mean an explicit skip for optional checks. A required check or accepted Ratchet requirement that failed or could not run remains failed or unverified under the existing review rules. Never report a skip or Observe result as a Ratchet pass.
 - Apply `protocols/MATERIALITY_GATE.md` to failures. Distinguish introduced defects from pre-existing findings using the diff or available baseline. Report unrelated debt without expanding scope. Preserve required failures even when pre-existing. Correct demonstrated in-scope regressions only within the existing repair budget. Tool or environment failures use operational limits. Lint alone never changes model, effort or recovery eligibility.

@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-22
+
+### Added
+
+- Added prepared lint evidence that hashes reviewed inputs before checks and verifies them at capture. Current snapshots can be reused only when freshly reviewed inputs match. Stale or unavailable evidence is rejected.
+- Added pre-edit proof for planned source additions and deletions. Existing v1 snapshots and manual `--facts` capture remain supported, with ordinary lint verdicts reported separately.
+
 ## [0.59.0] - 2026-12-22
 
 ### Added
