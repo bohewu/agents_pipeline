@@ -115,6 +115,16 @@ class LintRatchetTests(unittest.TestCase):
             self.assertEqual(result["counts"], dict(zip(("existing", "introduced", "resolved", "unknown"), counts)))
         return result
 
+    def summary(self, *args, policy="ratchet", state="fresh", tool="ruff", comparison=None, exit_code=0):
+        if isinstance(comparison, dict):
+            path = self.artifacts / "comparison.json"
+            path.write_text(json.dumps(comparison), encoding="utf-8")
+            comparison = path
+        if comparison is not None:
+            args = ("--comparison", comparison, *args)
+        return self.cli("summary", "--module", "src", "--tool", tool, "--policy", policy,
+                        "--state", state, *args, exit_code=exit_code)
+
     def inputs(self, tool="ruff", files=("src/app.py", "src/clean.py")):
         self.write("rules", "reviewed settings")
         self.write("deps.lock", "resolved versions")
@@ -445,6 +455,139 @@ class LintRatchetTests(unittest.TestCase):
         improved = self.capture("improved", [ruff(row=2)])
         self.compare(baseline, improved, exit_code=0, counts=(1, 0, 1, 0))
         self.compare(improved, shifted, exit_code=1, counts=(1, 2, 0, 0))
+
+    def test_summary_prioritizes_new_findings_and_preserves_full_evidence(self):
+        self.write("src/app.py", "x()\ny()\nz()\n")
+        historical = [ruff()] * 12
+        baseline = self.capture("before", historical + [ruff(row=2, rule="F401")])
+        current = self.capture("after", historical + [ruff(row=3)])
+        result = self.compare(baseline, current, exit_code=1, counts=(12, 1, 1, 0))
+        comparison = self.artifacts / "comparison.json"
+        comparison.write_text(json.dumps(result), encoding="utf-8")
+        # Summary only needs comparison JSON, even if the reviewed source tree is gone.
+        shutil.rmtree(self.root)
+        before = {path: sha(path.read_bytes()) for path in self.artifacts.iterdir() if path.is_file()}
+        summary = self.summary(comparison=comparison)
+        self.assertEqual(summary, {"module": "src", "tool": "ruff", "policy": "ratchet", "state": "fresh",
+                                  "ordinary_lint": {"exit_status": 1, "status": "fail"},
+                                  "comparison": "fail", "comparable": True, "counts": result["counts"],
+                                  "findings_count": 13, "observed_counts": None,
+                                  "priority_findings": [{"classification": "introduced", "side": "current",
+                                                         "path": "src/app.py", "rule": "F821",
+                                                         "start": [3, 1], "severity": 2}],
+                                  "omitted_findings": {"introduced": 0, "unknown": 0}, "evidence_limitations": []})
+        self.assertEqual({path: sha(path.read_bytes()) for path in self.artifacts.iterdir() if path.is_file()}, before)
+
+    def test_summary_incomparable_findings_are_partial_and_bounded(self):
+        self.write("src/app.py", "a\nx()\nb\na\nx()\nb\n")
+        unchanged = ruff(path="src/clean.py")
+        baseline = self.capture("before", [ruff(row=2)] * 3 + [unchanged, ruff(path="src/clean.py", rule="F401")])
+        self.write("src/app.py", "# added\na\nx()\nb\na\nx()\nb\n")
+        current = self.capture("after", [ruff(row=3)] * 12 + [ruff(rule="F401")] * 12 + [unchanged])
+        result = self.compare(baseline, current, exit_code=2, counts=(1, 12, 1, 15))
+        summary = self.summary(comparison=result, state="unavailable")
+        self.assertEqual(summary["comparison"], "unavailable")
+        self.assertFalse(summary["comparable"])
+        self.assertIsNone(summary["counts"])
+        self.assertIsNone(summary["findings_count"])
+        self.assertEqual(summary["observed_counts"], result["counts"])
+        self.assertEqual(summary["ordinary_lint"], result["ordinary_lint"]["current"])
+        self.assertEqual(summary["omitted_findings"], {"introduced": 2, "unknown": 5})
+        self.assertEqual(summary["evidence_limitations"], result["evidence_limitations"] + ["Ratchet comparison is unverified"])
+        self.assertEqual(len(summary["priority_findings"]), 20)
+        self.assertEqual([point["classification"] for point in summary["priority_findings"]],
+                         ["introduced"] * 10 + ["unknown"] * 10)
+        self.assertEqual([point["side"] for point in summary["priority_findings"]], ["current"] * 10 + ["baseline"] * 3 + ["current"] * 7)
+        self.assertTrue(all(set(point) == {"classification", "side", "path", "rule", "start", "severity"}
+                            for point in summary["priority_findings"]))
+        self.assertEqual(self.summary("--findings-count", 25, comparison=result)["findings_count"], 25)
+        self.summary("--findings-count", 24, comparison=result, exit_code=2)
+
+    def test_summary_preserves_verified_reuse_and_comparable_clean_counts(self):
+        inputs = self.inputs()
+        baseline = self.capture_prepared("before", inputs, [ruff()], exit_status=1)
+        current = self.capture_prepared("after", inputs, [ruff()], exit_status=1)
+        reuse = self.reuse(current, inputs)
+        result = self.compare(baseline, current, exit_code=0, counts=(1, 0, 0, 0))
+        summary = self.summary(comparison=result, state="reused")
+        self.assertEqual(summary["state"], "reused")
+        self.assertEqual(summary["ordinary_lint"], reuse["ordinary_lint"])
+        self.assertEqual(summary["comparison"], "pass")
+        self.assertTrue(summary["comparable"])
+        self.assertEqual(summary["counts"], result["counts"])
+        self.assertEqual(summary["findings_count"], 1)
+        self.assertEqual(summary["priority_findings"], [])
+        clean = self.capture_prepared("clean", inputs, [], exit_status=0)
+        result = self.compare(current, clean, exit_code=0, counts=(0, 0, 1, 0))
+        summary = self.summary(comparison=result)
+        self.assertEqual(summary["findings_count"], 0)
+        self.assertEqual(summary["counts"], result["counts"])
+        self.assertEqual(summary["ordinary_lint"], {"status": "pass", "exit_status": 0})
+
+    def test_summary_ordinary_unavailable_stale_and_skipped_evidence(self):
+        for policy, status in (("strict", 0), ("observe", 1), ("ratchet", 1)):
+            with self.subTest(policy=policy):
+                summary = self.summary("--exit-status", status, "--findings-count", status, policy=policy, tool="golangci-lint")
+                self.assertEqual(summary["ordinary_lint"], {"status": "pass" if status == 0 else "fail", "exit_status": status})
+                self.assertEqual(summary["findings_count"], status)
+                self.assertEqual(summary["comparison"], "unavailable" if policy == "ratchet" else "not_requested")
+                self.assertIsNone(summary["counts"])
+                self.assertIsNone(summary["observed_counts"])
+        for state, reason in (("stale", "inputs changed"), ("skipped", "optional check"), ("unavailable", "missing tool")):
+            with self.subTest(state=state):
+                summary = self.summary("--reason", reason, state=state)
+                self.assertEqual(summary["state"], state)
+                self.assertEqual(summary["ordinary_lint"], {"status": "unavailable", "exit_status": None})
+                self.assertEqual(summary["comparison"], "unavailable")
+                self.assertIsNone(summary["counts"])
+                self.assertIsNone(summary["findings_count"])
+                self.assertIn(reason, summary["evidence_limitations"])
+                self.assertIn("Ratchet unverified: no comparison evidence supplied", summary["evidence_limitations"])
+                self.summary(state=state, exit_code=2)
+        for state in ("fresh", "reused"):
+            self.summary(state=state, exit_code=2)
+        summary = self.summary("--reason", "incomplete structured lint report", "--exit-status", 2, state="unavailable")
+        self.assertEqual(summary["ordinary_lint"], {"status": "fail", "exit_status": 2})
+        self.assertIsNone(summary["findings_count"])
+        missing = self.artifacts / "absent.snapshot.json", sha(b"absent")
+        incomplete = self.compare(missing, missing, exit_code=2, counts=(0, 0, 0, 0))
+        summary = self.summary(comparison=incomplete, state="unavailable")
+        self.assertIsNone(summary["counts"])
+        self.assertIsNone(summary["observed_counts"])
+        self.assertIsNone(summary["findings_count"])
+        self.assertEqual(summary["ordinary_lint"], incomplete["ordinary_lint"]["current"])
+        summary = self.summary("--exit-status", 2, "--findings-count", 3, comparison=incomplete, state="unavailable")
+        self.assertEqual(summary["ordinary_lint"], {"status": "fail", "exit_status": 2})
+        self.assertEqual(summary["findings_count"], 3)
+        self.summary(comparison=incomplete, state="fresh", exit_code=2)
+
+    def test_summary_rejects_conflicting_and_malformed_evidence(self):
+        baseline = self.capture("before", [], exit_status=0)
+        current = self.capture("after", [ruff()])
+        result = self.compare(baseline, current, exit_code=1, counts=(0, 1, 0, 0))
+        for flag, value in (("--exit-status", 0), ("--exit-status", 1), ("--findings-count", 0), ("--findings-count", 1)):
+            self.summary(flag, value, comparison=result, exit_code=2)
+        self.summary("--reason", "unavailable", comparison=result, state="unavailable", exit_code=2)
+        for state in ("stale", "skipped"):
+            self.summary("--reason", "no current check", comparison=result, state=state, exit_code=2)
+            for flag in ("--exit-status", "--findings-count"):
+                self.summary("--reason", "no current check", flag, 0, state=state, exit_code=2)
+        for flag in ("--exit-status", "--findings-count"):
+            self.summary("--exit-status", 1, flag, -1, exit_code=2)
+        finding = result["findings"][0]
+        malformed = [dict(result, comparable=False), dict(result, comparison="pass"),
+                     dict(result, counts=dict(result["counts"], introduced=0)),
+                     dict(result, ordinary_lint=dict(result["ordinary_lint"], current={"status": "pass", "exit_status": 1})),
+                     dict(result, findings=[dict(finding, current=None)]),
+                     dict(result, findings=[dict(finding, current=dict(finding["current"], start=[0, 1]))]),
+                     dict(result, evidence_limitations="missing")]
+        for evidence in malformed:
+            with self.subTest(evidence=evidence):
+                self.summary(comparison=evidence, exit_code=2)
+        malformed_json = self.artifacts / "malformed.json"
+        malformed_json.write_text('{"counts": {}, "counts": {}}', encoding="utf-8")
+        self.summary(comparison=malformed_json, exit_code=2)
+        self.summary(comparison=self.artifacts / "missing.json", exit_code=2)
 
     def test_eslint_clean_files_windows_path_normalization_equal_total_swap(self):
         self.write("src/app.js", "unused();\nother();\n")

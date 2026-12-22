@@ -610,6 +610,108 @@ def compare(baseline, current):
     return result
 
 
+def comparison_summary(result):
+    """Select display fields from the existing comparison output."""
+    require(isinstance(result, dict), "Expected comparison JSON object")
+    lint = result.get("ordinary_lint")
+    require(isinstance(lint, dict) and set(lint) == {"baseline", "current"},
+            "Missing comparison ordinary lint evidence")
+    for verdict in lint.values():
+        require(isinstance(verdict, dict), "Invalid ordinary lint evidence")
+        status = verdict.get("exit_status")
+        require((status is None or integer(status)) and verdict == ordinary(status),
+                "Inconsistent ordinary lint verdict")
+
+    counts = result.get("counts")
+    require(isinstance(counts, dict) and set(counts) == {"existing", "introduced", "resolved", "unknown"}
+            and all(integer(count) for count in counts.values()), "Invalid comparison counts")
+    limitations = result.get("evidence_limitations")
+    require(isinstance(limitations, list) and all(nonempty(reason) for reason in limitations),
+            "Invalid comparison evidence limitations")
+    comparable = result.get("comparable")
+    comparison = result.get("comparison")
+    require(type(comparable) is bool, "Invalid comparison comparability")
+    if comparable:
+        require(comparison == ("fail" if counts["introduced"] else "pass") and not counts["unknown"]
+                and not limitations and all(verdict["exit_status"] is not None for verdict in lint.values()),
+                "Inconsistent comparable result")
+    else:
+        require(comparison == "unavailable" and limitations, "Missing unavailable comparison limitation")
+
+    findings = result.get("findings")
+    require(isinstance(findings, list), "Missing comparison findings")
+    tally = Counter()
+    priority = {"introduced": [], "unknown": []}
+    current_count = 0
+    for finding in findings:
+        require(isinstance(finding, dict) and {"classification", "baseline", "current"} <= finding.keys(),
+                "Invalid comparison finding")
+        classification = finding["classification"]
+        require(isinstance(classification, str) and classification in counts, "Invalid finding classification")
+        sides = tuple(side for side in ("baseline", "current") if finding[side] is not None)
+        allowed = {"existing": [("baseline", "current")], "introduced": [("current",)],
+                   "resolved": [("baseline",)], "unknown": [("baseline",), ("current",)]}
+        require(sides in allowed[classification], "Inconsistent finding sides")
+        for side in sides:
+            item = finding[side]
+            require(isinstance(item, dict) and nonempty(item.get("rule"))
+                    and integer(item.get("severity")) and item["severity"] in (0, 1, 2)
+                    and isinstance(item.get("start"), list) and len(item["start"]) == 2
+                    and all(integer(n, 1) for n in item["start"])
+                    and lint[side]["exit_status"] is not None, "Invalid finding point")
+            relative_path(item.get("path"))
+            if classification in priority and len(priority[classification]) < 10:
+                point = {name: item[name] for name in ("path", "rule", "start", "severity")}
+                priority[classification].append({"classification": classification, "side": side, **point})
+        current_count += "current" in sides
+        tally[classification] += 1
+    require(all(tally[name] == count for name, count in counts.items()), "Inconsistent comparison finding counts")
+    return {"ordinary_lint": lint["current"], "comparison": comparison, "comparable": comparable,
+            "counts": counts if comparable else None,
+            "observed_counts": None if comparable else ({name: count for name, count in counts.items() if count} or None),
+            "findings_count": current_count if comparable else None,
+            "priority_findings": priority["introduced"] + priority["unknown"],
+            "omitted_findings": {name: counts[name] - len(points) for name, points in priority.items()},
+            "evidence_limitations": limitations}, current_count
+
+
+def summary(args):
+    require(nonempty(args.module) and nonempty(args.tool), "Missing reviewed module or tool")
+    require(args.reason is None or nonempty(args.reason), "Expected a nonempty reviewed reason")
+    require(args.exit_status is None or integer(args.exit_status), "Invalid ordinary lint exit status")
+    require(args.findings_count is None or integer(args.findings_count), "Invalid ordinary findings count")
+    if args.state in ("stale", "skipped"):
+        require(args.reason and args.comparison is None and args.exit_status is None and args.findings_count is None,
+                "Stale or skipped evidence requires a reason and cannot supply current results")
+
+    result = {"ordinary_lint": ordinary(args.exit_status),
+              "comparison": "unavailable" if args.policy == "ratchet" else "not_requested",
+              "comparable": False, "counts": None, "observed_counts": None, "findings_count": args.findings_count,
+              "priority_findings": [], "omitted_findings": {"introduced": 0, "unknown": 0},
+              "evidence_limitations": []}
+    if args.comparison is not None:
+        result, current_count = comparison_summary(read_json(args.comparison.read_bytes()))
+        require(args.state != "unavailable" or not result["comparable"],
+                "Unavailable evidence cannot contain a comparable result")
+        if args.exit_status is not None:
+            require(result["ordinary_lint"]["exit_status"] is None, "Comparison already supplies ordinary lint verdict")
+            result["ordinary_lint"] = ordinary(args.exit_status)
+        if args.findings_count is not None:
+            require(not result["comparable"] and args.findings_count >= current_count,
+                    "Reviewed findings count duplicates or conflicts with comparison evidence")
+            result["findings_count"] = args.findings_count
+    if args.state in ("fresh", "reused"):
+        require(result["ordinary_lint"]["exit_status"] is not None, "Fresh or reused evidence requires actual ordinary lint verdict")
+    if args.state == "unavailable":
+        require(args.reason or result["evidence_limitations"], "Unavailable evidence requires a reviewed reason or actual limitation")
+    if args.reason:
+        result["evidence_limitations"].append(args.reason)
+    if args.policy == "ratchet" and not result["comparable"]:
+        result["evidence_limitations"].append("Ratchet unverified: no comparison evidence supplied" if args.comparison is None
+                                              else "Ratchet comparison is unverified")
+    return {"module": args.module, "tool": args.tool, "policy": args.policy, "state": args.state, **result}
+
+
 def print_result(result):
     print(json.dumps(result, indent=2, sort_keys=True))
 
@@ -645,7 +747,24 @@ def main():
     for side in ("baseline", "current"):
         compare_parser.add_argument("--" + side, type=Path, required=True)
         compare_parser.add_argument("--" + side + "-sha256", required=True, help="SHA-256 from capture output")
+    summary_parser = commands.add_parser("summary", help="Summarize reviewed lint evidence without running a check")
+    summary_parser.add_argument("--module", required=True)
+    summary_parser.add_argument("--tool", required=True)
+    summary_parser.add_argument("--policy", choices=("strict", "observe", "ratchet"), required=True)
+    summary_parser.add_argument("--state", choices=("fresh", "reused", "stale", "skipped", "unavailable"), required=True)
+    summary_parser.add_argument("--comparison", type=Path, help="Existing compare JSON")
+    summary_parser.add_argument("--exit-status", type=int, help="Actual ordinary lint exit status when not supplied by comparison")
+    summary_parser.add_argument("--findings-count", type=int, help="Reviewed ordinary findings count when not supplied by comparison")
+    summary_parser.add_argument("--reason", help="Reviewed evidence limitation or reason")
     args = parser.parse_args()
+    if args.operation == "summary":
+        try:
+            print_result(summary(args))
+            return 0
+        except (ValueError, OSError, RuntimeError) as error:
+            print_result({"status": "unavailable", "evidence_limitations": [
+                str(error) if isinstance(error, Unavailable) else "Cannot read comparison evidence"]})
+            return 2
     if args.operation != "compare":
         lint = ordinary(getattr(args, "exit_status", None))
         try:

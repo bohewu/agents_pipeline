@@ -79,13 +79,13 @@ Requires Codex CLI 0.145.0 or newer for managed multi-agent V2 dispatch and per-
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.60.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
+$tag = "v0.61.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.60.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
+tag="v0.61.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
 ```
 
 ### Claude Code (best effort)
@@ -93,13 +93,13 @@ tag="v0.60.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubu
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.60.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
+$tag = "v0.61.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.60.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
+tag="v0.61.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
 ```
 
 ### GitHub Copilot (best effort)
@@ -107,16 +107,16 @@ tag="v0.60.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.github
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.60.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
+$tag = "v0.61.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.60.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
+tag="v0.61.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
 ```
 
-Release invariant: `VERSION=0.60.0` must release as `v0.60.0`.
+Release invariant: `VERSION=0.61.0` must release as `v0.61.0`.
 
 <!-- END current-release -->
 
@@ -466,6 +466,18 @@ python3 "$HOME/.codex/agents-pipeline/tools/lint-ratchet.py" capture \
 ```
 
 Comparison exit 0 indicates a comparable result with zero introduced and unknown occurrences, 1 indicates introduced debt, and 2 indicates unavailable comparison evidence. Report the selected policy, ordinary lint exit verdict, comparison outcome, existing/introduced/resolved/unknown counts and evidence limitations separately. Required CI checks keep their own verdicts even when Ratchet passes. Simple uses temporary evidence through review or repair; other execution workflows reuse run-local evidence.
+
+To format a compact summary for each module and tool without rerunning lint, use `summary`. It reports the selected policy, actual ordinary lint status and exit status, comparison outcome, occurrence counts and evidence state. Introduced and unknown findings come first, with up to ten points per classification and omitted counts. Existing and resolved findings are reported by count. Unavailable counts are `null`, and nonzero observed counts from incomplete comparison evidence are partial.
+
+Use `fresh` for new current results and `reused` for independently verified same-run current evidence. For example, after successful reuse and with the existing full `compare` JSON in `current.compare.json`, run
+
+```bash
+python3 "$HOME/.codex/agents-pipeline/tools/lint-ratchet.py" summary \
+  --module frontend --tool eslint --policy ratchet --state reused \
+  --comparison "$evidence/current.compare.json"
+```
+
+For ordinary-only Strict or Observe checks, supply the actual `--exit-status` and optional reviewed `--findings-count`. Give a `--reason` for `stale` and `skipped` states and omit old current results. An `unavailable` state requires a reason or actual comparison limitations and can retain known current ordinary results. Summary exit 0 means successful rendering and 2 means invalid input. Preserve the actual ordinary and comparison exits, including required lint and CI failures, while missing or incomparable evidence leaves an accepted Ratchet requirement unverified. Add the concise summary to the existing `TestReport` evidence string array or notes alongside the full comparison, immutable baseline/current references and original acceptance. See [Lint auto reporting](protocols/LINT_AUTO.md#concise-lint-summaries) for the shared protocol.
 
 Use the reviewed local `eslint --format json --no-cache` for [React and Next.js reports](protocols/LINT_AUTO.md#react-and-nextjs-reports), preserving JSX and TSX results and warning limits. A new warning can fail Ratchet even when ESLint exits 0.
 

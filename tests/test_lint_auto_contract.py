@@ -134,6 +134,11 @@ class LintAutoContractTest(unittest.TestCase):
             "Never revalidate historical baseline facts against the edited checkout",
             "same original baseline", "reuse reference and basis", "capture --facts",
         )
+        summary_guidance = (
+            'summary \\', '--module frontend --tool eslint --policy ratchet --state reused',
+            '--comparison "$evidence/current.compare.json"', 'TestReport.evidence',
+            'Interpret `null` counts as unknown', 'label any `observed_counts` as partial',
+        )
         for phrase in (
             "| Strict |", "| Observe |", "| Ratchet |",
             "explicitly accepts existing lint debt in the specified module",
@@ -156,6 +161,7 @@ class LintAutoContractTest(unittest.TestCase):
             "--locked --offline --message-format=json",
             "including clean files", "single final successful",
             *prepared_guidance,
+            *summary_guidance,
         ):
             self.assertIn(phrase, protocol)
         with tempfile.TemporaryDirectory() as tmp:
@@ -186,6 +192,8 @@ class LintAutoContractTest(unittest.TestCase):
                 ("prepare", ("--root", "--inputs", "--output")),
                 ("capture", ("--facts", "--prepared", "--prepared-sha256", "--exit-status", "--report")),
                 ("reuse", ("--root", "--inputs", "--snapshot", "--snapshot-sha256")),
+                ("summary", ("--module", "--tool", "--policy", "--state", "--comparison",
+                             "--exit-status", "--findings-count", "--reason")),
             ):
                 self.assertIn(operation, cli.stdout)
                 help_result = subprocess.run([sys.executable, str(helper), operation, "--help"], cwd=target,
@@ -195,7 +203,7 @@ class LintAutoContractTest(unittest.TestCase):
                     self.assertIn(flag, help_result.stdout)
             projected_protocol = (target / PROTOCOL).read_text(encoding="utf-8")
             self.assertIn(helper.as_posix(), projected_protocol)
-            for phrase in prepared_guidance:
+            for phrase in (*prepared_guidance, *summary_guidance):
                 self.assertIn(phrase, projected_protocol)
             self.assertIn("stylelint --formatter json --output-file", projected_protocol)
             self.assertIn('html-validate --formatter "json=', projected_protocol)

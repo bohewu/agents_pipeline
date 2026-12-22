@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-22
+
+### Added
+
+- Added concise per-module and tool Lint Summary reporting for policy, ordinary lint verdict, separate comparison outcome and evidence freshness. Introduced and unknown findings appear first, with up to ten points per classification.
+- Summaries preserve full comparison evidence, snapshot references and ordinary lint and required CI verdicts. Incomplete evidence remains visible.
+
 ## [0.60.0] - 2026-12-22
 
 ### Added
