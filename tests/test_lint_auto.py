@@ -21,11 +21,11 @@ class LintAutoTests(unittest.TestCase):
         file.parent.mkdir(exist_ok=True, parents=True)
         file.write_text(body, encoding="utf-8")
 
-    def locate(self, *paths, expect_error=False, facts=None):
+    def locate(self, *paths, expect_error=False, facts=None, path=""):
         options = ["--bootstrap-json", json.dumps(facts)] if facts is not None else []
         result = subprocess.run(
             [sys.executable, str(LOCATOR), "--root", str(self.root), *options, "--", *map(str, paths)],
-            cwd=self.root, env={**os.environ, "PATH": ""}, capture_output=True, text=True, timeout=10,
+            cwd=self.root, env={**os.environ, "PATH": path}, capture_output=True, text=True, timeout=10,
         )
         self.assertEqual(result.returncode, 2 if expect_error else 0, result.stderr)
         if not expect_error:
@@ -124,6 +124,152 @@ class LintAutoTests(unittest.TestCase):
         self.assertEqual(root["scripts"], ["lint", "lint:fix"])
         self.assertNotIn(script, str(root))
         self.assertFalse((self.root / "side-effect").exists())
+
+    def test_style_and_markup_evidence_is_scoped_and_separate_from_vue_checks(self):
+        for path in (".github/workflows/web.yml", "pnpm-lock.yaml", "web/.stylelintrc.json",
+                     "web/stylelint.config.mjs", "web/.stylelintignore", "web/.htmlvalidate.json",
+                     "web/.htmlvalidateignore", "web/html-validate.config.cjs",
+                     "web/node_modules/.bin/stylelint.cmd", "web/node_modules/.bin/html-validate.cmd",
+                     "web/node_modules/.bin/vue-tsc.cmd", "other/.htmlvalidate.json"):
+            self.write(path)
+        script = "stylelint **/*.css && echo executed > side-effect"
+        self.write("web/package.json", json.dumps({
+            "packageManager": "pnpm@10.0.0",
+            "stylelint": {"rules": {"color-no-invalid-hex": True}},
+            "scripts": {
+                "lint:js": "eslint .", "stylelint": script,
+                "lint:html": "html-validate **/*.html", "html-validate": "html-validate .",
+                "type-check": "vue-tsc --noEmit", "lint:all": "run-s lint:*",
+            },
+            "devDependencies": {
+                "eslint": "1.0.0", "eslint-plugin-vue": "1.0.0", "vue-tsc": "1.0.0",
+                "stylelint": "1.0.0", "stylelint-config-standard": "1.0.0",
+                "html-validate": "1.0.0", "html-validate-vue": "1.0.0",
+            },
+        }))
+        path_binary = "stylelint.cmd" if sys.platform == "win32" else "stylelint"
+        self.write(f"path-bin/{path_binary}")
+        (self.root / "path-bin" / path_binary).chmod(0o755)
+        result = self.locate("web/src/App.vue", path=str(self.root / "path-bin"))
+        self.assertEqual(result["targets"], {"web/src/App.vue": ["web", "."]})
+        self.assertEqual(result["layers"]["."]["ci"], [".github/workflows/web.yml"])
+        self.assertNotIn("other", result["layers"])
+        web = result["layers"]["web"]
+        self.assertEqual(web["inspect"]["stylelint"], [
+            ".stylelintignore", ".stylelintrc.json", "package.json", "stylelint.config.mjs",
+        ])
+        self.assertEqual(web["inspect"]["html-validate"], [
+            ".htmlvalidate.json", ".htmlvalidateignore", "html-validate.config.cjs",
+        ])
+        self.assertEqual(web["tool_scripts"], {
+            "eslint": ["lint:js"], "stylelint": ["stylelint"],
+            "html-validate": ["html-validate", "lint:html"], "vue-tsc": ["type-check"],
+        })
+        self.assertEqual(web["tool_dependencies"], {
+            "eslint": ["eslint", "eslint-plugin-vue"], "stylelint": ["stylelint", "stylelint-config-standard"],
+            "html-validate": ["html-validate", "html-validate-vue"], "vue-tsc": ["vue-tsc"],
+        })
+        self.assertEqual(web["ambiguous_scripts"], ["lint:all"])
+        self.assertEqual(web["local"], [f"node_modules/.bin/{tool}.cmd" for tool in
+                                        ("html-validate", "stylelint", "vue-tsc")])
+        self.assertIn("stylelint", web["on_path"])
+        self.assertNotIn(script, str(result))
+        self.assertFalse((self.root / "web/side-effect").exists())
+
+    def test_web_bootstrap_proposes_independent_setup_and_requires_authority(self):
+        self.write("pnpm-lock.yaml")
+        self.write("web/package.json", json.dumps({
+            "packageManager": "pnpm@10.0.0", "eslintConfig": {"root": True},
+            "scripts": {"lint": "eslint . && vue-tsc --noEmit", "lint:js": "pnpm exec eslint .",
+                        "build": "vue-tsc --noEmit && vite build"},
+            "devDependencies": {"eslint": "1.0.0", "vue-tsc": "1.0.0"},
+        }))
+        auth = {"authorized": True, "source": "explicit_user", "source_ref": "approve web development setup"}
+        facts = {"state": "absent", "intent": "implement", "validation_infrastructure": auth}
+
+        def decision(stack, **overrides):
+            return self.locate("web/src/App.vue", facts={**facts, "stack": stack, **overrides})["bootstrap"]
+
+        for stack, tool, dependency in (
+            ("css", "Stylelint", "stylelint"), ("scss", "Stylelint", "postcss-scss"),
+            ("vue-style", "Stylelint", "postcss-html"), ("html", "HTML-Validate", "html-validate"),
+            ("vue-template", "HTML-Validate", "html-validate-vue"),
+        ):
+            with self.subTest(stack=stack):
+                proposed = decision(stack)
+                self.assertEqual((proposed["action"], proposed["tool"]), ("propose", tool))
+                self.assertEqual(proposed["proposal"]["package_manager"], "pnpm")
+                self.assertIn(dependency, proposed["proposal"]["dev_dependencies"])
+                for intent in ("adopt", "scaffold"):
+                    setup = decision(stack, intent=intent)
+                    self.assertEqual(setup["action"], "setup")
+                    self.assertFalse(setup["install_ref_present"])
+                    self.assertEqual(setup["proposal"], proposed["proposal"])
+                self.assertTrue(decision(stack, intent="scaffold", install_ref="install locked dev tooling")
+                                ["install_ref_present"])
+                self.assertEqual(decision(stack, intent="adopt", validation_infrastructure={})["action"], "propose")
+        vue_style = decision("vue-style")["proposal"]
+        self.assertEqual(vue_style["settings"]["overrides"], [{"files": ["**/*.vue"], "customSyntax": "postcss-html"}])
+        self.assertIn("non-CSS", vue_style["prerequisite"])
+        vue_markup = decision("vue-template")["proposal"]
+        self.assertEqual(vue_markup["settings"]["transform"], {r"^.*\.vue$": "html-validate-vue"})
+        self.assertIn("html-validate-vue:recommended", vue_markup["settings"]["extends"])
+        self.assertEqual(decision("vue")["action"], "inspect")
+        self.assertFalse((self.root / "web/node_modules").exists())
+        self.assertEqual(self.locate("other.html", facts={"state": "absent", "stack": "html"})
+                         ["bootstrap"]["proposal"]["package_manager"], "pnpm")
+
+    def test_web_bootstrap_inspects_matching_evidence_and_ambiguity(self):
+        facts = {"state": "absent", "intent": "adopt", "validation_infrastructure": {
+            "authorized": True, "source": "explicit_user", "source_ref": "approve adoption",
+        }}
+
+        def decision(stack):
+            return self.locate("web/App.vue", facts={**facts, "stack": stack})["bootstrap"]
+
+        self.write("web/package.json", "{}")
+        self.assertEqual(decision("css")["action"], "setup")
+        self.assertIsNone(decision("css")["proposal"]["package_manager"])
+        self.write("web/package.json", json.dumps({"devDependencies": {"stylelint": "1.0.0"}}))
+        self.assertEqual(decision("css")["action"], "inspect")
+        self.assertEqual(decision("html")["action"], "setup")
+        self.write("web/package.json", json.dumps({"stylelint": {}}))
+        self.assertEqual(decision("vue-style")["action"], "inspect")
+        self.write("web/package.json", "{}")
+        self.write("web/node_modules/.bin/html-validate.cmd")
+        self.assertEqual(decision("html")["action"], "inspect")
+        self.assertEqual(decision("css")["action"], "setup")
+        (self.root / "web/node_modules/.bin/html-validate.cmd").unlink()
+        self.write("web/package.json", json.dumps({"scripts": {"lint:html": "html-validate ."}}))
+        self.assertEqual(decision("vue-template")["action"], "inspect")
+        self.assertEqual(decision("scss")["action"], "setup")
+        self.write("web/package.json", json.dumps({"scripts": {"lint": "run-s checks:*"}}))
+        for stack in ("vue", "css", "html"):
+            self.assertEqual(decision(stack)["action"], "inspect")
+        self.write("web/package.json", "{}")
+        self.write("web/.stylelintignore")
+        self.write("web/.htmlvalidateignore")
+        for stack in ("vue-style", "vue-template"):
+            self.assertEqual(decision(stack)["action"], "inspect")
+
+    def test_web_restore_uses_existing_locked_check_and_separate_install_authority(self):
+        self.write("web/package.json", json.dumps({
+            "packageManager": "npm@10.0.0", "devDependencies": {"stylelint": "1.0.0", "html-validate": "1.0.0"},
+            "scripts": {"lint:css": "stylelint .", "lint:html": "html-validate ."},
+        }))
+        self.write("web/package-lock.json", json.dumps({"lockfileVersion": 3, "packages": {
+            "node_modules/stylelint": {"version": "1.0.0"}, "node_modules/html-validate": {"version": "1.0.0"},
+        }}))
+        facts = {"state": "missing", "intent": "implement", "lockfile": "web/package-lock.json"}
+        for stack in ("vue-style", "vue-template"):
+            reviewed = {**facts, "stack": stack}
+            self.assertEqual(self.locate("web/App.vue", facts=reviewed)["bootstrap"]["action"], "unavailable")
+            reviewed["install_ref"] = "restore declared locked dev dependencies"
+            self.assertEqual(self.locate("web/App.vue", facts=reviewed)["bootstrap"],
+                             {"action": "restore", "lockfile": "web/package-lock.json"})
+        self.write("web/yarn.lock")
+        self.assertEqual(self.locate("web/App.vue", facts=reviewed)["bootstrap"]["action"], "unavailable")
+        self.assertFalse((self.root / "web/node_modules").exists())
 
     def test_empty_project_and_invalid_manifest(self):
         self.assertEqual(self.locate("foo.py")["layers"], {})

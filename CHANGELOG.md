@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-22
+
+### Added
+
+- Added Stylelint and HTML-Validate discovery and authorized setup guidance to Auto Lint and Lint Bootstrap for CSS, SCSS, HTML and Vue components.
+- Added structured Stylelint and HTML-Validate reports to Baseline/Ratchet. Vue style and template checks require compatible syntax and an explicit HTML-Validate transform, while existing ESLint, type and required CI checks remain in place.
+
 ## [0.57.0] - 2026-12-22
 
 ### Added

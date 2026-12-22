@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 
@@ -20,6 +21,8 @@ CI = (".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml",
 TASKS = ("Makefile", "GNUmakefile", "Taskfile.yml", "Taskfile.yaml", "justfile", "Justfile")
 DEFAULTS = {
     "javascript": "ESLint", "typescript": "ESLint", "vue": "ESLint", "react": "ESLint",
+    "css": "Stylelint", "scss": "Stylelint", "vue-style": "Stylelint",
+    "html": "HTML-Validate", "vue-template": "HTML-Validate",
     "python": "Ruff", "dotnet": ".NET analyzers", "rust": "Clippy", "go": "golangci-lint",
     "powershell": "PSScriptAnalyzer", "shell": "ShellCheck", "actions": "actionlint",
 }
@@ -27,6 +30,9 @@ DEFAULTS = {
 HINTS = {
     "eslint": ("eslint.config.*", ".eslintrc*", "package.json"),
     "biome": ("biome.json", "biome.jsonc"),
+    "stylelint": ("stylelint.config.*", ".stylelintrc*", ".stylelintignore"),
+    "html-validate": (".htmlvalidate.*", "html-validate.config.*", ".htmlvalidateignore"),
+    "vue-tsc": (),
     "ruff": ("ruff.toml", ".ruff.toml", "pyproject.toml"),
     "pylint": (".pylintrc", "pylintrc", "pyproject.toml", "setup.cfg"),
     "dotnet": ("*.csproj", "*.fsproj", "*.vbproj", "Directory.Build.props", ".editorconfig"),
@@ -37,6 +43,60 @@ HINTS = {
     "pwsh": ("*ScriptAnalyzerSettings.psd1",),
     "actionlint": (".github/actionlint.yaml", ".github/actionlint.yml"),
 }
+WEB_TOOLS = ("eslint", "biome", "stylelint", "html-validate", "vue-tsc")
+WEB_TOOL_NAMES = "|".join(WEB_TOOLS)
+TOOL_REFERENCE = re.compile(rf"(?<![\w.-])({WEB_TOOL_NAMES})(?:\.cmd|\.exe)?(?![\w.-])")
+DIRECT_TOOL = re.compile(
+    rf"^\s*(?:(?:npm exec --|pnpm exec|yarn exec|npx|bunx)\s+)?"
+    rf"(?:(?:\.[/\\])?node_modules[/\\]\.bin[/\\])?({WEB_TOOL_NAMES})(?:\.cmd|\.exe)?(?:\s|$)"
+)
+DEPENDENCY_GROUPS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
+
+
+def inspect_web_package(package: dict, layer: dict) -> None:
+    """Return candidate script and package names, without exposing command bodies."""
+    scripts = []
+    tool_scripts = {}
+    ambiguous_scripts = []
+    for name, body in package.get("scripts", {}).items():
+        if not isinstance(body, str) or not body.strip():
+            continue
+        references = set(TOOL_REFERENCE.findall(body))
+        lint_name = name == "lint" or name.startswith(("lint:", "lint-"))
+        if not (lint_name or name in WEB_TOOLS or name in ("typecheck", "type-check") or references):
+            continue
+        scripts.append(name)
+        if name in WEB_TOOLS:
+            references.add(name)
+        for tool in references:
+            tool_scripts.setdefault(tool, []).append(name)
+        # An unresolved lint entry point may wrap more tools than it names.
+        # Simple chains of named commands are independent candidates; other
+        # wrappers and shell syntax require inspection of the actual script.
+        if lint_name and any(not DIRECT_TOOL.match(part) or re.search(r"[;&|<>\r\n`$]", part)
+                             for part in re.split(r"&&|\|\||;", body)):
+            ambiguous_scripts.append(name)
+    layer["scripts"] = sorted(scripts)
+    layer["tool_scripts"] = {tool: sorted(tool_scripts[tool]) for tool in sorted(tool_scripts)}
+    layer["ambiguous_scripts"] = sorted(ambiguous_scripts)
+
+    dependencies = set()
+    for group in DEPENDENCY_GROUPS:
+        entries = package.get(group, {})
+        if not isinstance(entries, dict):
+            raise ValueError
+        dependencies.update(entries)
+    related = {
+        "eslint": ("eslint-", "@eslint/", "@typescript-eslint/", "vue-eslint-parser"),
+        "biome": ("@biomejs/biome",),
+        "stylelint": ("stylelint-",),
+        "html-validate": ("html-validate-",),
+        "vue-tsc": (),
+    }
+    layer["tool_dependencies"] = {
+        tool: matches for tool, prefixes in related.items()
+        if (matches := sorted(name for name in dependencies if name == tool or name.startswith(prefixes)))
+    }
 
 
 def inside(path: Path, root: Path) -> bool:
@@ -61,11 +121,11 @@ def inspect_module(folder: Path, root: Path) -> dict:
             package = json.loads((folder / "package.json").read_text(encoding="utf-8-sig"))
             if not isinstance(package, dict) or not isinstance(package.get("scripts", {}), dict):
                 raise ValueError
-            layer["scripts"] = sorted(name for name, body in package.get("scripts", {}).items()
-                                      if (name == "lint" or name.startswith("lint:"))
-                                      and isinstance(body, str) and body.strip())
+            inspect_web_package(package, layer)
             if "eslintConfig" in package:
                 layer["eslintConfig"] = True
+            if "stylelint" in package:
+                layer["stylelintConfig"] = True
             if "packageManager" in package:
                 manager = str(package["packageManager"]).split("@")[0]
                 if manager in LOCKS.values():
@@ -81,17 +141,20 @@ def inspect_module(folder: Path, root: Path) -> dict:
     if len(managers) > 1:
         layer["warning"] = "Conflicting lockfiles"
     hints = {tool: matches for tool, patterns in HINTS.items() if (matches := files(patterns))}
+    if layer.get("stylelintConfig"):
+        hints["stylelint"] = sorted([*hints.get("stylelint", []), "package.json"])
     if hints:
         layer["inspect"] = hints
-    tools = set(hints).union(managers)
-    # Report local and PATH candidates separately. Neither proves tool readiness.
-    if tools:
-        layer["on_path"] = sorted(tool for tool in tools if shutil.which(tool))
     local = files([f"{directory}/{tool}{extension}" for tool in HINTS
                    for directory in ("node_modules/.bin", ".venv/bin", ".venv/Scripts")
                    for extension in ("", ".exe", ".cmd")])
     if local:
         layer["local"] = local
+    tools = set(hints).union(managers, layer.get("tool_scripts", {}), layer.get("tool_dependencies", {}),
+                            (Path(path).stem for path in local))
+    # Report local and PATH candidates separately. Neither proves tool readiness.
+    if tools:
+        layer["on_path"] = sorted(tool for tool in tools if shutil.which(tool))
     return {key: value for key, value in layer.items() if value or key in ("on_path", "scripts")}
 
 
@@ -116,10 +179,18 @@ def bootstrap(facts: dict, folders: list[Path], root: Path, layers: dict) -> dic
             return {"action": "inspect", "reason": "Confirm a compatible project tool"}
         for layer in scoped:
             hints = layer.get("inspect", {})
-            if tool == "ESLint" and (layer.get("warning") or layer.get("scripts")
-                                     or layer.get("eslintConfig") or "biome" in hints
-                                     or set(hints.get("eslint", [])) - {"package.json"}):
-                return {"action": "inspect", "reason": "Resolve existing web project evidence"}
+            candidates = set(layer.get("tool_scripts", {})) | set(layer.get("tool_dependencies", {}))
+            if tool in ("ESLint", "Stylelint", "HTML-Validate"):
+                if tool == "ESLint":
+                    existing = ({"eslint", "biome"} & candidates or layer.get("eslintConfig")
+                                or "biome" in hints or set(hints.get("eslint", [])) - {"package.json"}
+                                or any(name == "lint" or name.startswith("lint:")
+                                       for name in layer.get("scripts", [])))
+                else:
+                    existing = (tool.lower() in candidates or tool.lower() in hints
+                                or any(Path(path).stem == tool.lower() for path in layer.get("local", [])))
+                if layer.get("warning") or layer.get("ambiguous_scripts") or existing:
+                    return {"action": "inspect", "reason": "Resolve existing web project evidence"}
             if tool == "Ruff" and (set(hints.get("ruff", [])) - {"pyproject.toml"}
                                    or set(hints.get("pylint", [])) - {"pyproject.toml", "setup.cfg"}):
                 return {"action": "inspect", "reason": "Resolve existing Python project evidence"}
@@ -128,8 +199,13 @@ def bootstrap(facts: dict, folders: list[Path], root: Path, layers: dict) -> dic
                 and auth.get("authorized") is True and has_ref(auth.get("source_ref"))
                 and (auth.get("source") == "explicit_user"
                      or (intent == "scaffold" and auth.get("source") == "existing_contract"))):
-            return {"action": "setup", "tool": tool, "install_ref_present": install}
-        return {"action": "propose", "tool": tool}
+            decision = {"action": "setup", "tool": tool, "install_ref_present": install}
+        else:
+            decision = {"action": "propose", "tool": tool}
+        if tool in ("Stylelint", "HTML-Validate"):
+            manager = next((layer["package_managers"][0] for layer in scoped if layer.get("package_managers")), None)
+            decision["proposal"] = web_proposal(stack, manager)
+        return decision
 
     # A declared check is never replaced by a default. The worker has to verify
     # the actual declaration, locked resolution and safe restore command.
@@ -154,6 +230,41 @@ def bootstrap(facts: dict, folders: list[Path], root: Path, layers: dict) -> dic
             if folder == lock.parent:
                 break
     return {"action": "restore", "lockfile": relative.as_posix()}
+
+
+def web_proposal(stack: str, manager: str | None) -> dict:
+    """Describe a minimal check-only setup for the requested style or markup scope."""
+    if stack in ("css", "scss", "vue-style"):
+        dependencies = ["stylelint"]
+        settings = {"rules": {"color-no-invalid-hex": True}}
+        script = {"lint:css": 'stylelint "**/*.css"'}
+        config_file = "stylelint.config.mjs"
+        if stack == "scss":
+            dependencies.append("postcss-scss")
+            settings["customSyntax"] = "postcss-scss"
+            script = {"lint:scss": 'stylelint "**/*.scss"'}
+        elif stack == "vue-style":
+            dependencies.append("postcss-html")
+            settings["overrides"] = [{"files": ["**/*.vue"], "customSyntax": "postcss-html"}]
+            script = {"lint:vue-style": 'stylelint "**/*.vue"'}
+    else:
+        dependencies = ["html-validate"]
+        settings = {"extends": ["html-validate:recommended"]}
+        script = {"lint:html": 'html-validate "**/*.html"'}
+        config_file = ".htmlvalidate.json"
+        if stack == "vue-template":
+            dependencies.append("html-validate-vue")
+            settings["plugins"] = ["html-validate-vue"]
+            settings["extends"].append("html-validate-vue:recommended")
+            settings["elements"] = ["html5"]
+            settings["transform"] = {r"^.*\.vue$": "html-validate-vue"}
+            config_file = ".htmlvalidate.vue.json"
+            script = {"lint:vue-template": 'html-validate --config .htmlvalidate.vue.json "**/*.vue"'}
+    proposal = {"package_manager": manager, "dev_dependencies": dependencies,
+                "config_file": config_file, "settings": settings, "script": script}
+    if stack == "vue-style":
+        proposal["prerequisite"] = "Review compatible syntax and rules for any non-CSS style lang"
+    return proposal
 
 
 def main():

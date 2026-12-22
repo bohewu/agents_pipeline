@@ -17,10 +17,13 @@ if str(TOOLS_DIR) not in sys.path:
 
 import lint_ratchet_clippy
 import lint_ratchet_sarif
+import lint_ratchet_web
 
 
 COMPILER_TOOLS = ("dotnet", "clippy")
-SEVERITIES = {"eslint": (1, 2), "ruff": (2,), "dotnet": (0, 1), "clippy": (1,)}
+WEB_TOOLS = ("stylelint", "html-validate")
+SEVERITIES = {"eslint": (1, 2), "stylelint": (1, 2), "html-validate": (1, 2),
+              "ruff": (2,), "dotnet": (0, 1), "clippy": (1,)}
 
 
 class Unavailable(ValueError):
@@ -93,6 +96,10 @@ def ordinary(exit_status=None):
     return {"status": "pass" if exit_status == 0 else "fail", "exit_status": exit_status}
 
 
+def findings_exit_status(tool):
+    return 2 if tool == "stylelint" else 1
+
+
 def reviewed_compilation(facts):
     compilation = facts.get("compilation")
     require(isinstance(compilation, dict) and set(compilation) == {"complete", "proof", "unit"}
@@ -126,7 +133,7 @@ def reviewed_facts(facts):
     require(isinstance(facts, dict), "Expected reviewed evidence object")
     for name in ("repository", "version"):
         require(nonempty(facts.get(name)), f"Missing reviewed {name}")
-    require(facts.get("tool") in ("eslint", "ruff", *COMPILER_TOOLS), "Unsupported lint tool")
+    require(nonempty(facts.get("tool")) and facts["tool"] in SEVERITIES, "Unsupported lint tool")
     command = facts.get("command")
     require(isinstance(command, list) and command and all(nonempty(arg) for arg in command),
             "Missing reviewed command argv")
@@ -134,13 +141,13 @@ def reviewed_facts(facts):
         relative_path(facts.get(name), directory=True)
     for name in ("configuration_sha256", "dependencies_sha256", "environment_sha256", "report_sha256"):
         require(is_digest(facts.get(name)), f"Missing or invalid reviewed {name}")
-    require(integer(facts.get("exit_status")) and facts["exit_status"] in (0, 1),
+    require(integer(facts.get("exit_status")) and facts["exit_status"] in (0, findings_exit_status(facts["tool"])),
             "Unsupported lint exit status")
     if facts["tool"] in COMPILER_TOOLS:
         require(facts["exit_status"] == 0, "Compiler lint check did not complete successfully")
     max_warnings = facts.get("max_warnings", -1)
-    require(integer(max_warnings, -1) and (facts["tool"] == "eslint" or max_warnings == -1),
-            "Invalid effective ESLint warning limit")
+    require(integer(max_warnings, -1) and (facts["tool"] in ("eslint", *WEB_TOOLS) or max_warnings == -1),
+            "Invalid effective warning limit")
     coverage = facts.get("coverage")
     require(isinstance(coverage, dict) and coverage.get("complete") is True
             and nonempty(coverage.get("proof")), "Missing reviewed complete coverage proof")
@@ -210,8 +217,8 @@ def source_evidence(root, facts):
             source = content.decode("utf-8-sig")
         except UnicodeError as error:
             raise Unavailable("Unsupported source encoding") from error
-        # ESLint and Roslyn use UTF-16 columns; Ruff and Clippy use Unicode characters.
-        utf16 = facts["tool"] in ("eslint", "dotnet")
+        # JavaScript tools and Roslyn use UTF-16 columns. Ruff and Clippy use Unicode characters.
+        utf16 = facts["tool"] in ("eslint", "dotnet", *WEB_TOOLS)
         separator = r"\r\n|[\n\r]"
         if facts["tool"] == "eslint":
             separator = r"\r\n|[\n\r\u2028\u2029]"
@@ -303,10 +310,14 @@ def check_exit_status(facts, diagnostics):
     if facts["tool"] in COMPILER_TOOLS:
         require(facts["exit_status"] == 0, "Compiler lint check did not complete successfully")
         return
+    if facts["tool"] == "eslint":
+        require(all(item["rule"] != "vue/no-parsing-error" for item in diagnostics),
+                "ESLint reported a Vue template parse error")
     errors = sum(item["severity"] == 2 for item in diagnostics)
     warnings = len(diagnostics) - errors
     limit = facts["max_warnings"]
-    expected = int(errors > 0 or (limit >= 0 and warnings > limit))
+    failed = errors > 0 or (limit >= 0 and warnings > limit)
+    expected = findings_exit_status(facts["tool"]) if failed else 0
     require(facts["exit_status"] == expected, "Lint exit status conflicts with structured diagnostics")
 
 
@@ -321,8 +332,11 @@ def capture(root, facts, report_bytes):
         require(local_path(root, unit_path).is_file(), "Missing reviewed compilation project or manifest")
     require(digest(report_bytes) == facts["report_sha256"], "Report bytes do not match reviewed command output")
     sources = source_evidence(root, facts)
-    if facts["tool"] in COMPILER_TOOLS:
-        parse = lint_ratchet_sarif.parse if facts["tool"] == "dotnet" else lint_ratchet_clippy.parse
+    if facts["tool"] in (*COMPILER_TOOLS, *WEB_TOOLS):
+        if facts["tool"] in WEB_TOOLS:
+            parse = lint_ratchet_web.parse
+        else:
+            parse = lint_ratchet_sarif.parse if facts["tool"] == "dotnet" else lint_ratchet_clippy.parse
         diagnostics = parse(report_bytes, facts, sources, read_json=read_json,
                             report_path=report_path, diagnostic=diagnostic, require=require)
     else:

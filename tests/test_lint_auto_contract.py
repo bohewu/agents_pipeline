@@ -161,13 +161,17 @@ class LintAutoContractTest(unittest.TestCase):
             self.assertEqual(sync.returncode, 0, sync.stderr or sync.stdout)
             helper = target / "tools/lint-ratchet.py"
             self.assertEqual(helper.read_bytes(), (REPO_ROOT / "tools/lint-ratchet.py").read_bytes())
-            for adapter in ("lint_ratchet_sarif.py", "lint_ratchet_clippy.py"):
+            for adapter in ("lint_ratchet_sarif.py", "lint_ratchet_clippy.py", "lint_ratchet_web.py"):
                 self.assertEqual((helper.parent / adapter).read_bytes(), (REPO_ROOT / "tools" / adapter).read_bytes())
             cli = subprocess.run([sys.executable, str(helper), "--help"], cwd=target,
                                  capture_output=True, text=True, timeout=10)
             self.assertEqual(cli.returncode, 0, cli.stderr or cli.stdout)
             projected_protocol = (target / PROTOCOL).read_text(encoding="utf-8")
             self.assertIn(helper.as_posix(), projected_protocol)
+            self.assertIn("stylelint --formatter json --output-file", projected_protocol)
+            self.assertIn('html-validate --formatter "json=', projected_protocol)
+            self.assertIn("postcss-html", projected_protocol)
+            self.assertIn("html-validate-vue", projected_protocol)
             self.assertIn("same immutable baseline", (target / "agents/orchestrator-pipeline.md").read_text(encoding="utf-8"))
 
     def test_initialization_discovers_after_target_and_profile_checks(self) -> None:

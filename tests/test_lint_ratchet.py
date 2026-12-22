@@ -343,6 +343,63 @@ class LintRatchetTests(unittest.TestCase):
         self.capture("fatal-parse", fatal, tool="eslint", files=files, exit_code=2)
         self.capture("duplicate-result", warning + warning, tool="eslint", files=files, exit_code=2)
 
+    def test_vue_eslint_nonfatal_parse_error_cannot_be_accepted_as_debt(self):
+        path = "src/Card.vue"
+        self.write(path, "<template><div></template>")
+        message = eslint_message(rule="vue/no-parsing-error", message="Parsing error", severity=1)
+        report = [eslint_file(path, [dict(message, fatal=False)])]
+        self.capture("vue-parse", report, tool="eslint", files=(path,), exit_status=0, exit_code=2)
+
+    def test_web_cli_snapshots_and_ordinary_exits(self):
+        css = "/*😀*/a{color:#zz}"
+        html = "😀<img>"
+        style_file = {"source": "src/app.css", "errored": False, "deprecations": [],
+                      "invalidOptionWarnings": [], "parseErrors": [], "warnings": []}
+        style_warning = {"line": 1, "column": 15, "endLine": 1, "endColumn": 18, "severity": "warning",
+                         "rule": "color-no-invalid-hex", "text": "Unexpected invalid hex color"}
+        html_file = {"filePath": "src/app.html", "source": html, "errorCount": 0, "warningCount": 1,
+                     "fixableErrorCount": 0, "fixableWarningCount": 0}
+        html_warning = {"line": 1, "column": 4, "offset": 3, "size": 3, "severity": 1,
+                        "ruleId": "wcag/h37", "message": "Image is missing alt text"}
+        for tool, failure, extension, source in (("stylelint", 2, "css", css), ("html-validate", 1, "html", html)):
+            with self.subTest(tool=tool):
+                files = (f"src/app.{extension}", f"src/clean.{extension}")
+                self.write(files[0], source)
+                self.write(files[1], "a{}" if tool == "stylelint" else "<p></p>")
+                options = {"tool": tool, "files": files}
+                if tool == "stylelint":
+                    clean = dict(style_file, source=files[1])
+                    warnings = [dict(style_file, warnings=[style_warning]), clean]
+                    errors = [dict(style_file, warnings=[dict(style_warning, severity="error")], errored=True), clean]
+                    self.capture("missing-style", warnings[:1], **options, exit_status=0, exit_code=2)
+                else:
+                    warnings = [dict(html_file, messages=[html_warning])]
+                    errors = [dict(html_file, messages=[dict(html_warning, severity=2)], errorCount=1, warningCount=0)]
+                    self.capture("clean-html", [], **options, exit_status=0)
+                    self.capture("unproven-html", [], **options, exit_status=0, exit_code=2,
+                                 coverage_overrides={"proof": ""})
+                baseline = self.capture(tool + "-base", warnings, **options, exit_status=0,
+                                        overrides={"max_warnings": 1})
+                data = baseline[0].read_bytes()
+                snapshot = json.loads(data)
+                self.assertEqual(snapshot["snapshot_version"], 1)
+                self.assertEqual(set(snapshot["sources"]), set(files))
+                self.assertEqual(snapshot["sources"][files[0]]["lines"][0][1], len(source.encode("utf-16-le")) // 2)
+                self.assertNotIn(source, str(snapshot))
+                exceeded = self.capture(tool + "-limit", warnings, **options, exit_status=failure,
+                                        overrides={"max_warnings": 0})
+                result = self.compare(exceeded, exceeded, exit_code=0, counts=(1, 0, 0, 0))
+                self.assertEqual(result["ordinary_lint"]["current"], {"status": "fail", "exit_status": failure})
+                self.compare(baseline, exceeded, exit_code=2, counts=(0, 0, 0, 2))
+                changed = self.capture(tool + "-error", errors, **options, exit_status=failure,
+                                       overrides={"max_warnings": 1})
+                self.compare(baseline, changed, exit_code=1, counts=(0, 1, 1, 0))
+                self.assertEqual(baseline[0].read_bytes(), data)
+                self.capture(tool + "-unexpected-failure", warnings, **options, exit_status=failure, exit_code=2)
+                invalid_status = 1 if tool == "stylelint" else 2
+                self.capture(tool + "-wrong-status", errors, **options, exit_status=invalid_status, exit_code=2)
+                self.capture(tool + "-bad-success", errors, **options, exit_status=0, exit_code=2)
+
     def test_path_resolution_scope_escapes_and_symlinks(self):
         before = self.capture("cwd", [ruff(path="app.py")], overrides={"working_directory": "src"})
         current = self.capture("absolute", [ruff(path=str(self.root / "src/app.py"))],

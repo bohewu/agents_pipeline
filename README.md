@@ -79,13 +79,13 @@ Requires Codex CLI 0.145.0 or newer for managed multi-agent V2 dispatch and per-
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.57.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
+$tag = "v0.58.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.57.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
+tag="v0.58.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
 ```
 
 ### Claude Code (best effort)
@@ -93,13 +93,13 @@ tag="v0.57.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubu
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.57.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
+$tag = "v0.58.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.57.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
+tag="v0.58.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
 ```
 
 ### GitHub Copilot (best effort)
@@ -107,16 +107,16 @@ tag="v0.57.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.github
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.57.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
+$tag = "v0.58.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.57.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
+tag="v0.58.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
 ```
 
-Release invariant: `VERSION=0.57.0` must release as `v0.57.0`.
+Release invariant: `VERSION=0.58.0` must release as `v0.58.0`.
 
 <!-- END current-release -->
 
@@ -403,6 +403,8 @@ The managed AGENTS note retains `use <mode>` and the documented Chinese leading 
 
 Workflows discover existing lint checks at initialization and resume. For each affected module, agents consult scoped instructions, CI, project scripts and configured local tools in that order. A web package can use its pnpm script while a Python service in the same repository uses Ruff. No setup flag is needed.
 
+Web modules can run Stylelint for CSS and SCSS and HTML-Validate for HTML alongside ESLint. For Vue single-file components, Stylelint needs compatible style syntax such as `postcss-html` and support for each style language. HTML-Validate needs an explicit template transform such as `html-validate-vue`. Keep Vue ESLint script and template checks and the separate `vue-tsc` type check.
+
 Implementation workflows run applicable check-only commands before review, reuse current evidence and explain skips. Missing optional tools do not block delivery. Unverified required checks stay visible. Planning stays read-only. Pipeline respects `--no-test` and `--test-only`. Verification never installs tools or auto-fixes files.
 
 See [Lint auto](protocols/LINT_AUTO.md) for selection, scope and failure rules. To inspect candidate sources without executing project scripts, run the bundled locator from the target root with task paths. For a default Codex installation on Linux or macOS, use
@@ -419,7 +421,7 @@ Select a policy for each affected module without changing the workflow flag or p
 | --- | --- |
 | Strict | Authorized strict lint enforcement, including on new projects. The ordinary check must pass. |
 | Observe | Initial lint adoption on old code or unavailable comparison evidence. Report ordinary lint and observed findings with limitations. |
-| Ratchet | Explicitly accept historical lint debt for a named module and require no introduced or unknown diagnostics against its pre-change baseline. Supports structured ESLint and Ruff reports, .NET Roslyn SARIF 2.1 and Cargo Clippy JSON Lines. |
+| Ratchet | Explicitly accept historical lint debt for a named module and require no introduced or unknown diagnostics against its pre-change baseline. Supports ESLint, Ruff, Stylelint and HTML-Validate JSON reports, .NET Roslyn SARIF 2.1 and Cargo Clippy JSON Lines. |
 
 For example, a user can request Ratchet for `api/` and explicitly accept its existing Ruff findings. Capture the actual in-scope working state before the first edit or lint setup, including dirty user files. Preserve the returned baseline path and SHA-256 through repairs, retries and same-run resume. Each later accepted run captures its own pre-change state. Unavailable or unsupported comparison evidence gives an Observe report and leaves an accepted Ratchet requirement unverified. An explicitly scoped PR comparison may use a reliable merge-base in an isolated state with equivalent lint evidence.
 
@@ -437,6 +439,8 @@ python3 "$HOME/.codex/agents-pipeline/tools/lint-ratchet.py" compare \
 
 Comparison exit 0 indicates a comparable result with zero introduced and unknown occurrences, 1 indicates introduced debt, and 2 indicates unavailable comparison evidence. Report the selected policy, ordinary lint exit verdict, comparison outcome, existing/introduced/resolved/unknown counts and evidence limitations separately. Required CI checks keep their own verdicts even when Ratchet passes. Simple uses temporary evidence through review or repair; other execution workflows reuse run-local evidence.
 
+For [Stylelint and HTML-Validate reports](protocols/LINT_AUTO.md#stylelint-and-html-validate-reports), hash every covered file before running the local check, including clean files. Stylelint 18.2 normally emits JSON on stderr. Use `stylelint --formatter json --output-file "$report" src/main.css` and expect exit 0 or 2. HTML-Validate 11.30 omits clean files and can append warning-limit text to stdout. Use `html-validate --formatter "json=$report" src/index.html` and expect exit 0 or 1. Collect a fresh report for each check and independently verify coverage. Errors or excess warnings must explain the nonzero status. Parser failures and incomplete evidence make comparison unavailable.
+
 For .NET and Clippy, the facts include the reviewed single compilation unit, complete evaluated source coverage (including clean files), and a successful compiler process with fresh structured report evidence. Unsupported or incomplete evidence uses Observe reporting. See [Compiler reports](protocols/LINT_AUTO.md#compiler-reports) for the exact unit fields, safe build command examples and format limitations.
 
 ### Lint Bootstrap
@@ -450,7 +454,7 @@ No new workflow flag or profile is needed. Discovery stays read-only. The existi
 | Existing check missing a tool or plugin | With installation permission, restore declared dependencies from the matching lock in a safe local environment. Preserve the manifest, lock and existing configuration. |
 | Working or uncertain setup | Reuse a working check. Investigate ambiguous evidence without changing the environment. |
 
-Setup requires documented authority. Downloads and dependency installation require permission covering those actions. No global installs or automatic upgrades. If a required check cannot run, report it as unverified. Planning, review, test-only runs and skipped verification never trigger bootstrap. See [decision rules and read-only examples](protocols/LINT_AUTO.md#lint-bootstrap-during-implementation).
+For authorized web setup, the read-only locator can propose local dependencies, scoped configuration and a check-only script for each of `css`, `scss`, `vue-style`, `html` and `vue-template`. Use the owning workspace's package manager. Setup requires documented authority. Downloads and dependency installation require separate permission covering those actions. No global installs or automatic upgrades. If a required check cannot run, report it as unverified. Planning, review, test-only runs and skipped verification never trigger bootstrap. See [decision rules and read-only examples](protocols/LINT_AUTO.md#lint-bootstrap-during-implementation).
 
 ### Workflow settings
 
