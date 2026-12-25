@@ -12,6 +12,8 @@ Produce a human-reviewable concept for one bounded experience. Approval-oriented
 
 This skill may produce a scoped assessment, low-fi structure, mid-fi direction, conceptual user/data/operation flows, state transitions, a provider-neutral prompt, and a thin external or read-only preview handoff.
 
+For an open question about design-system direction, use `../design-system-advisor/SKILL.md` as optional guidance within the concept.
+
 Do not produce implementation-ready layouts, component/API/data contracts, acceptance criteria, code, editable prototypes, live integrations, or final branded design. Other skills or workflows are descriptive next steps only and require separate authorization:
 
 - use `../ui-communication-designer/SKILL.md` as a compatible lens for communication-first diagnosis or microcopy

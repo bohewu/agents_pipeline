@@ -29,6 +29,7 @@ CAPABILITY_SKILLS = (
     "agy-exec",
     "artgen-scaffold",
     "decide",
+    "design-system-advisor",
     "devtools-ux-audit",
     "frontend-aesthetic-director",
     "opencode-exec",
@@ -66,6 +67,16 @@ class CodexSkillInstallerIntegrationTest(unittest.TestCase):
                 skill_root = user_skills_root / name
                 self.assertTrue((skill_root / "SKILL.md").is_file())
                 skill_text = (skill_root / "SKILL.md").read_text(encoding="utf-8")
+                if name == "design-system-advisor":
+                    self.assertIn(f"\nname: {name}\n", skill_text)
+                    for reference in (
+                        "chooser.md", "foundations-and-patterns.md", "ant-design.md",
+                        "apple-hig.md", "atlassian.md", "carbon.md", "fluent-2.md",
+                        "material-3.md", "scenario-examples.md", "spectrum-2.md",
+                    ):
+                        path = skill_root / "references" / reference
+                        source = REPO_ROOT / "skills" / name / "references" / reference
+                        self.assertEqual(path.read_bytes(), source.read_bytes(), reference)
                 if name == "decide":
                     self.assertTrue((skill_root / "references" / "setup.md").is_file())
                     self.assertIn("decisions.js", skill_text)
@@ -173,6 +184,7 @@ class CodexSkillInstallerIntegrationTest(unittest.TestCase):
             self.assertIn("`$run-adaptive`", result.stdout)
             self.assertIn("`$run-pipeline <task>`", result.stdout)
             self.assertIn("`$agy-exec`", result.stdout)
+            self.assertIn("`$design-system-advisor`", result.stdout)
             self.assertIn("`$opencode-exec`", result.stdout)
             self.assertIn("compatibility aliases", result.stdout)
             manifest = json.loads(
@@ -239,9 +251,10 @@ class CodexSkillInstallerIntegrationTest(unittest.TestCase):
         self,
     ) -> None:
         for catalog, missing_skills in (
-            ("pre-Decide", ("agy-exec", "decide", "opencode-exec")),
-            ("pre-OpenCode", ("agy-exec", "opencode-exec")),
-            ("v0.49.1", ("agy-exec",)),
+            ("pre-Decide", ("agy-exec", "decide", "design-system-advisor", "opencode-exec")),
+            ("pre-OpenCode", ("agy-exec", "design-system-advisor", "opencode-exec")),
+            ("v0.49.1", ("agy-exec", "design-system-advisor")),
+            ("pre-Advisor", ("design-system-advisor",)),
         ):
             with self.subTest(catalog=catalog), tempfile.TemporaryDirectory() as raw_temp:
                 home = Path(raw_temp) / "home"

@@ -20,6 +20,7 @@ Convert exactly one bounded UI/UX request into conceptual workflow output. No sc
 - For a complete handoff, versioned artifact, all flows/states, or any `--output-dir` request, read `protocols/UI_UX_WORKFLOW.md` before drafting. Follow its nine-section Markdown, five-artifact JSON, versioning, pairing, communication-field, template, output-path, and completion contracts.
 - In durable file-export mode, also read `protocols/schemas/ui-ux-bundle.schema.json`; consult `protocols/examples/ui-ux-bundle.valid.json` when structural guidance is needed. Write both paired files or neither, keep JSON canonical, and validate the JSON against the schema.
 - For a communication-first critique or redesign, read `skills/ui-communication-designer/SKILL.md`. Follow its compact copy-only path when the user only requests copy without a flow change; follow its referenced full-review and scoring contracts only when that deeper branch is selected.
+- When an open conceptual decision needs design-system guidance, consult `skills/design-system-advisor/SKILL.md` within the requested concept scope.
 
 # HARD BOUNDARIES
 

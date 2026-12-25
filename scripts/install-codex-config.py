@@ -795,6 +795,7 @@ def parse_manifest(path: Path) -> Optional[Dict[str, object]]:
                     f"{path.as_posix()}: invalid unmanaged user skill declaration"
                 )
         else:
+            pre_advisor_skill_names = set(MANAGED_SKILL_NAMES) - {"design-system-advisor"}
             if (
                 not isinstance(raw_user_skills_root, str)
                 or not Path(raw_user_skills_root).is_absolute()
@@ -802,15 +803,10 @@ def parse_manifest(path: Path) -> Optional[Dict[str, object]]:
                 # the full current catalog in write_manifest().
                 or raw_skill_names not in (
                     sorted(MANAGED_SKILL_NAMES),
-                    sorted(name for name in MANAGED_SKILL_NAMES if name != "agy-exec"),
-                    sorted(
-                        name for name in MANAGED_SKILL_NAMES
-                        if name not in {"agy-exec", "opencode-exec"}
-                    ),
-                    sorted(
-                        name for name in MANAGED_SKILL_NAMES
-                        if name not in {"agy-exec", "decide", "opencode-exec"}
-                    ),
+                    sorted(pre_advisor_skill_names),
+                    sorted(pre_advisor_skill_names - {"agy-exec"}),
+                    sorted(pre_advisor_skill_names - {"agy-exec", "opencode-exec"}),
+                    sorted(pre_advisor_skill_names - {"agy-exec", "decide", "opencode-exec"}),
                 )
                 or raw_marker_version != SKILL_MARKER_VERSION
                 or raw_sync_state

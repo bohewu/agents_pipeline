@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design System Advisor"
+  short_description: "Adopt, adapt, or audit UI design principles"
+  default_prompt: "Use $design-system-advisor to choose, apply, or evaluate a design-system direction for this interface using its project conventions and platform."

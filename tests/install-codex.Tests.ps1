@@ -232,6 +232,7 @@ Describe "install-codex.ps1 managed mode skills" {
             "agy-exec",
             "artgen-scaffold",
             "decide",
+            "design-system-advisor",
             "devtools-ux-audit",
             "frontend-aesthetic-director",
             "opencode-exec",
@@ -268,14 +269,16 @@ Describe "install-codex.ps1 managed mode skills" {
         $output | Should -Match '\$run-adaptive'
         $output | Should -Match '\$run-pipeline <task>'
         $output | Should -Match '\$agy-exec'
+        $output | Should -Match '\$design-system-advisor'
         $output | Should -Match '\$opencode-exec'
         $output | Should -Match 'compatibility aliases'
     }
 
     It "upgrades a <Catalog> manifest without changing existing configuration" -TestCases @(
-        @{ Catalog = "pre-Decide"; MissingSkills = @("agy-exec", "decide", "opencode-exec") }
-        @{ Catalog = "pre-OpenCode"; MissingSkills = @("agy-exec", "opencode-exec") }
-        @{ Catalog = "v0.49.1"; MissingSkills = @("agy-exec") }
+        @{ Catalog = "pre-Decide"; MissingSkills = @("agy-exec", "decide", "design-system-advisor", "opencode-exec") }
+        @{ Catalog = "pre-OpenCode"; MissingSkills = @("agy-exec", "design-system-advisor", "opencode-exec") }
+        @{ Catalog = "v0.49.1"; MissingSkills = @("agy-exec", "design-system-advisor") }
+        @{ Catalog = "pre-Advisor"; MissingSkills = @("design-system-advisor") }
     ) {
         param($Catalog, $MissingSkills)
 
@@ -436,7 +439,7 @@ Describe "install-codex.ps1 workspace profile overlay" {
             @(Get-ChildItem -LiteralPath $userSkillsRoot -Directory -Filter "run-*").Count |
                 Should -Be 11
             @(Get-ChildItem -LiteralPath $userSkillsRoot -Directory | Where-Object { -not $_.Name.StartsWith(".") }).Count |
-                Should -Be 19
+                Should -Be 20
 
             & $profileTool clear -Runtime codex -Scope workspace -Workspace $workspace | Out-Null
             $LASTEXITCODE | Should -Be 0

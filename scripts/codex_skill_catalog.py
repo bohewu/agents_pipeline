@@ -28,6 +28,7 @@ CAPABILITY_SKILL_NAMES = (
     "agy-exec",
     "artgen-scaffold",
     "decide",
+    "design-system-advisor",
     "devtools-ux-audit",
     "frontend-aesthetic-director",
     "opencode-exec",

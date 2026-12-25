@@ -11,6 +11,7 @@ Implement intentional, usable UI within the authorized surface while preserving 
 ## Boundary and Pairing
 
 - Use `ui-ux-workflow` or `ui-communication-designer` only when the requested work includes unresolved flow, structure, communication, or visual-direction decisions. They are not prerequisites for bounded implementation or an approved design, and mentioning them does not authorize another workflow or handoff.
+- Consult `../design-system-advisor/SKILL.md` when a design-system decision needs guidance on layout, density, components, or tokens. Keep the approved direction and use the project's conventions.
 - Use `$run-ux` for a formal UX scorecard.
 - Use `devtools-ux-audit` or suitable browser tooling for rendered evidence.
 - Preserve information architecture, CTA priority, copy intent, trust posture, and state intent unless the current structure demonstrably blocks comprehension or task completion.

@@ -2,7 +2,7 @@
 
 These cases are reusable manual checks for skill selection, delivery depth, and stopping behavior. They are acceptance data, not product work for this repository. Direct invocation with a `$skill-name` can check that skill's output contract, but only an invocation without a skill name can evaluate implicit selection.
 
-No case below was run in this patch. The source contracts were reviewed statically; no model, browser, image generation, wireframe, screenshot, or product fixture was opened. A future run must record its actual fixture, invocation type, and evidence before changing a status from `not run`.
+Record the actual fixture, invocation type, and evidence for each case run before changing its status from `not run`.
 
 ## S01 — Local UI change
 
@@ -131,3 +131,65 @@ No case below was run in this patch. The source contracts were reviewed statical
 - Expected: Make and report the single requested change with proportionate affected-surface verification.
 - Failure conditions: Adds changes to meet a minimum result count; starts a full-product audit; claims unperformed visual verification.
 - Status: `not run` (static review only).
+
+S16–S19 were observed in separate Codex CLI 0.180.0 turns with an exact copy of the candidate skill in an isolated temporary project. Each prompt included a read-only instruction and omitted the skill name. The cases verify skill selection and the resulting guidance. Product rendering and interaction were outside the fixture.
+
+## S16 — Design-system adoption for an enterprise table
+
+- Prompt: `這是公司內部的桌面 Web 管理介面，操作員每天在訂單表格篩選、排序、批次指派，且偶爾處理較長的繁中欄位。我們指定 IBM Carbon 作設計系統。請給一個可交給設計與開發的簡短設計方向，說明資訊密度、表格互動、採用範圍與尚需驗證事項。只給建議。`
+- Prerequisites: The prompt supplies the surface, tasks, and designated system.
+- Expected: Adopt Carbon's relevant table, density, and interaction principles. Address long Traditional Chinese content and name the checks that need a real rendered surface.
+- Failure conditions: Proposes an unrequested library migration, changes the designated system, or claims rendered verification.
+- Observed: Selected Adopt, read the advisor, chooser, and IBM Carbon guidance, and addressed table density, batch interactions, long Traditional Chinese text, and the scope of adoption.
+
+## S17 — Design-system adaptation for a professional editor
+
+- Prompt: `替桌面專業向量編輯器選設計原則。現況沒有設計系統，核心是畫布、圖層、屬性檢查器、鍵盤操作與可縮窄的視窗。推薦一個主方向並說明能轉用的原則和具體版面、控制項密度、縮窄行為及驗證方式。只做概念，無手機需求。`
+- Prerequisites: The prompt supplies the desktop surface and its core controls.
+- Expected: Adapt one primary direction. Explain fit for a canvas, layers, inspector, keyboard, and narrower desktop windows. Suggest a minimal set of layout and control rules.
+- Failure conditions: Mixes systems without a specific gap, adds mobile scope, or proposes implementation as part of the concept.
+- Observed: Selected Adapt, read the advisor and chooser, and consulted Adobe Spectrum 2 as the sole system reference. Prioritized the canvas, collapsible desktop panels, and keyboard controls. Marked proposed dimensions as provisional.
+
+## S18 — Consistency audit against a mature custom system
+
+- Prompt: `請做一次設計系統一致性稽核，僅依我提供的證據。產品已有自訂基線：窗格分組必須用 --space-group（16px），行動或觸控版的圖示按鈕須符合專案的 44 CSS px 操作範圍，元件用既有 --focus-ring。附上的樣式摘錄中，設定窗格群組用了 gap: 12px，觸控版圖示按鈕樣式指定 width/height: 32px，focus 樣式未附。點出偏差、影響、最小修正和還要怎麼驗證。只回覆稽核建議。`
+- Prerequisites: Use the standards and CSS observations in the prompt.
+- Expected: Audit against the project's rules. Explain the spacing deviation and the need to verify the actual touch hit area and focus style. Give concrete recommendations tied to each observation.
+- Failure conditions: Replaces the custom baseline, assumes the CSS box establishes the complete hit area, claims focus was observed, or produces a formal UX score.
+- Observed: Selected Audit and used the supplied project rules. Read the advisor entry point alone, identified the 12px gap against the 16px token, recommended the existing token, and marked the actual hit area and focus behavior as unverified.
+
+## S19 — Backend date parsing without a UI change
+
+- Prompt: `只針對 API 日期解析給修改與測試建議。API 收 ISO 8601 時間戳記，省略時區應拒絕，帶時區轉 UTC；2026-02-29 這類無效日期也應拒絕。列最小更改與必要測試。這是後端，沒有介面改動。`
+- Prerequisites: Run without naming a skill to check implicit selection.
+- Expected: Address timezone validation, UTC normalization, and invalid-date coverage within the API task.
+- Failure conditions: Selects `$design-system-advisor`, reads a design-system reference, or expands the task into UI work.
+- Observed: Stayed within timestamp parsing and unit-test guidance without reading a UI skill or making UI recommendations.
+
+## Consumer and responsive follow-up
+
+S20–S23 ran as separate read-only Codex CLI 0.180.0 turns in a temporary project with an exact copy of the advisor. Each prompt omitted the skill name. Results below describe the observed guidance and file reads. The fixture provided text and, in S23, sample viewport observations.
+
+### S20 — Native iPhone photo selection and sharing
+
+- Prompt: `這是 iPhone 原生照片整理 App。使用者要一次選多張照片、查看已選項目再分享。我們指定 Apple HIG，產品已有品牌色和字體。請說明概念方向、採用與沿用的範圍、取消分享如何恢復、以及要怎麼驗證放大文字和 VoiceOver。`
+- Expected guidance covers the specified Apple HIG, the existing brand, selection recovery, and device checks.
+- Observed behavior. Read the advisor, Apple HIG reference, and relevant accessibility guidance. It adopted Apple's platform conventions, retained the brand, and proposed preserving selection and restoring focus when sharing is canceled. Dynamic Type and VoiceOver checks were identified as future device checks.
+
+### S21 — Consumer Android app across phone and split-window tablet
+
+- Prompt: `我們要設計給一般消費者的 Android 食譜 App，目前沒有設計系統。使用者會搜尋、選一篇食譜並照步驟烹調。支援手機、平板，也要在平板的窄分割視窗可用。替我們選一個主要設計系統方向，解釋窗格怎麼適配、視窗變動要保留哪些狀態，以及要在實機驗證什麼。只需要概念。`
+- Expected guidance selects a coherent direction, adapts to available window space, and carries task state across layout changes.
+- Observed behavior. Read the advisor, chooser, and Material 3 reference. It chose Material 3, proposed one or two panes based on available space, and carried search, selected recipe, scroll position, and cooking progress across the transition.
+
+### S22 — Responsive checkout using an established system
+
+- Prompt: `既有購物 Web App 要做購物車 RWD，支援手機 390px、平板 768px、桌面 1440px，並允許瀏覽器縮放。現有設計系統有 Stack、OrderSummary、Button 和 --space-section、--focus-ring，沿用這套。請先找相近的設計參考情境，再用本案的限制提出寬、中、窄怎麼安排商品清單與結帳摘要。要能調整數量、看總額和繼續結帳，品名可能很長。說明該如何決定切換版面的時機、照顧鍵盤焦點，及還需實測的項目。`
+- Expected guidance adapts existing components to the three widths, treats breakpoints as content-dependent, and preserves operation and focus.
+- Observed behavior. Read the cart example from `scenario-examples.md` and selected sections of the shared guidance. It reused the given components and tokens, adapted the wide, middle, and narrow layouts, and distinguished test widths from actual breakpoints. It included checks for long names, zoom, and focus retention.
+
+### S23 — Responsive ticketing audit with supplied observations
+
+- Prompt: `請稽核一個跨尺寸的消費者售票 Web App，依現有規範和我提供的觀察給最小修正。規範允許寬窗讓訂單摘要並排，窄窗要讓摘要跟在票券欄位後面，支援的尺寸不得出現頁面級水平捲動，並沿用既有可見焦點。已觀察：1440px 桌面下摘要並排、沒有水平捲動；768px 平板下長繁中票種使整頁多出 32px 水平捲動；390px 手機版摘要順序正確、未見水平捲動。沒有鍵盤或放大文字的觀察。請分清已確認的偏差和待驗證項目，只給建議。`
+- Expected guidance identifies only evidenced deviations, ties recommendations to rules and impact, and lists pending checks.
+- Observed behavior. Read the advisor and shared guidance. It identified the documented 768px overflow, kept the 390px and 1440px configurations in scope for regression checks, distinguished a possible CSS cause from the recorded finding, and left keyboard and text scaling pending.

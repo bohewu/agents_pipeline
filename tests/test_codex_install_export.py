@@ -862,9 +862,11 @@ class CodexInstallExportTest(unittest.TestCase):
         ))
         pre_opencode_exec_names = sorted(pre_decide_names + ["decide"])
         v0_49_1_names = sorted(pre_opencode_exec_names + ["opencode-exec"])
-        current_names = sorted(v0_49_1_names + ["agy-exec"])
+        pre_advisor_names = sorted(v0_49_1_names + ["agy-exec"])
+        current_names = sorted(pre_advisor_names + ["design-system-advisor"])
         shipped_catalogs = (
-            current_names, v0_49_1_names, pre_opencode_exec_names, pre_decide_names,
+            current_names, pre_advisor_names, v0_49_1_names,
+            pre_opencode_exec_names, pre_decide_names,
         )
         with tempfile.TemporaryDirectory() as temp_dir_name:
             target = Path(temp_dir_name) / ".codex"
@@ -892,6 +894,7 @@ class CodexInstallExportTest(unittest.TestCase):
                 sorted(pre_decide_names + ["../outside"]),
                 sorted(pre_decide_names + ["decide", "decide"]),
                 list(reversed(pre_decide_names)),
+                *(sorted(names + ["design-system-advisor"]) for names in shipped_catalogs[2:]),
                 *(sorted(names[:-1] + ["unknown-skill"]) for names in shipped_catalogs),
             ):
                 with self.subTest(rejected=names):

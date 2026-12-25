@@ -6,6 +6,17 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-25
+
+### Added
+
+- Added `$design-system-advisor` for UI planning, implementation, refinement, and consistency reviews. It can apply a requested design system, recommend one direction when the choice is open, or audit against the project's existing standards.
+- Added on-demand guidance for seven design systems and examples covering consumer apps, responsive layouts, enterprise tools, professional editors, and mature custom systems.
+
+### Changed
+
+- The Codex installer now publishes 20 managed skills and supports upgrades from the four previously shipped legacy catalogs. Conceptual UI/UX and frontend guidance can consult the advisor when a design-system decision needs it.
+
 ## [0.61.0] - 2026-12-22
 
 ### Added
