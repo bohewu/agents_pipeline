@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-26
+
+### Changed
+
+- The Design System Advisor now compares candidates against the same core tasks and uses existing screens to identify redesign gaps.
+- Cross-screen recommendations carry a primary design system, scoped borrowed patterns, device-specific decisions, and prototype checks into wireframes and redesigns. The skill clarifies when to use it directly or pair it with the UI/UX design and audit workflows.
+
 ## [0.62.0] - 2026-12-25
 
 ### Added

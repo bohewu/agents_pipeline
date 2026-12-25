@@ -1,6 +1,6 @@
 # Choose a design-system reference
 
-Use the requested or established system first. When the choice is open, start with the reference whose documented strengths match the surface and task. Density depends on the task and inputs, even within one system.
+Go directly to the requested or established system where it applies. For an open choice, use these example contexts to shortlist plausible references. Include project-specific or other mature systems when they fit the tasks. Check guidance for the relevant version and platform in official or project-owned docs.
 
 | Reference | Strong starting context |
 | --- | --- |
@@ -12,4 +12,10 @@ Use the requested or established system first. When the choice is open, start wi
 | [Ant Design](ant-design.md) | Enterprise web applications with structured workflows, dense forms and management views. |
 | [Adobe Spectrum 2](spectrum-2.md) | Creative and professional tools where a primary workspace coexists with persistent controls. |
 
-This list is extensible. A project-specific or other mature system can be the primary reference. Use its official or project-owned docs and confirm applicable guidance for the target version and platform. Choose one primary direction and consult a second system only for a specific uncovered need.
+## Compare by task
+
+Take the same representative tasks through each candidate. Where does the user start, what must stay visible together, and how does density change with the available space and input? How do users act, recover from errors, and keep their place with touch, keyboard, or enlarged text where relevant? Identify what each system helps decide and what the product still owns, such as approval rules or editor behavior. Explain which tradeoff matters most and choose one primary system. Stop once the choice is clear.
+
+## Borrow for a specific gap
+
+For example, if a support agent cannot read a ticket beside the queue with enlarged text on a touch device, borrow Material 3's adaptive list-detail pattern. Show one pane when both no longer fit. Reuse the project's text and selection tokens and shared queue row and detail view. Keep Back behavior consistent by restoring the filter, scroll position, and focus on the originating ticket.

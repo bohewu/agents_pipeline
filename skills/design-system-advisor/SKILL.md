@@ -6,28 +6,33 @@ license: See repository license
 
 # Design System Advisor
 
-Use this skill when design-system guidance would help a specific interface decision. Advice can inform the existing concept, frontend work, or review. The caller retains its scope, deliverable, and authority.
+Use this advisor directly to select a system or decide how one component should work. For wireframes, flows, and states, start with [ui-ux-workflow](../ui-ux-workflow/SKILL.md) and use this advice for open decisions. For task walkthroughs, evidence, and scoring on an interactive prototype or existing UI, use [`$run-ux`](../run-ux/SKILL.md) when requested.
 
 ## Establish the baseline
 
-Identify the surface, product type, target platform and input methods, primary users and tasks, and necessary density. Use available project evidence such as design guidelines, semantic tokens, shared components, and representative screens. Use the established project system where it applies. Apply explicit user overrides within their stated scope and call out the affected conventions and compatibility tradeoffs. If the scope of a conflict is unclear, preserve project conventions outside the unambiguous change and clarify only if resolving the conflict materially changes the outcome.
+For product or cross-screen decisions, first identify the primary tasks, who performs each, target devices, input methods, and necessary density. Use those tasks to judge system fit. Then inventory representative current screens against the task baseline to find redesign gaps.
 
-Keep four decisions distinct. **Principles** describe hierarchy, layout, or behavior. **Brand** defines the visual identity. **Frameworks and libraries** supply implementation primitives. **Tokens** name and encode reusable design decisions. Using a system's principles can work with the existing brand, stack, and semantic tokens.
+Preserve applicable project standards, including design guidelines, semantic tokens, and shared components. Honor explicit user overrides within scope, explain compatibility tradeoffs, and clarify only material ambiguities. Where standards are missing, define only what the surface needs. Keep design principles distinct from brand, tokens, and implementation choices. Library adoption or migration requires an explicit request.
 
 ## Choose a mode
 
-- **Adopt** when the user names a system. Apply its relevant conventions for the requested platform, version, and surface. Note any project deviations and keep library adoption or migration within the explicit request.
-- **Adapt** when the user wants a direction. Choose one primary direction based on the product, platform, task, and density. If the project has no standard, define only the baseline decisions this surface needs. Consult other systems only for a named gap and explain how the borrowed principle fits the primary direction.
+- **Adopt** when the user names the main system. Skip selection. Translate its conventions for the requested platform and version directly into screen layout and interaction decisions. Note project deviations.
+- **Adapt** when the direction is open. Use the [system chooser](references/chooser.md) to compare plausible candidates on the same representative tasks. Consider layout, interaction, accessibility, and what the product must still design. Limit comparison to what could change the decision. Choose one primary system by task fit. Borrow only for a named gap. Specify the pattern, task and context, device and input, and how it maps to the project or primary system's semantic tokens, shared components, and interaction contracts.
 - **Audit** when the user asks about consistency or conformance. Judge against the project's own standards first. Record the applicable rule, concrete observation and evidence, effect on the user task, and smallest actionable recommendation. Where standards or evidence are missing, label any external benchmark as advisory and any unverified behavior as such.
 
-## Read what the decision needs
+For a known system, go straight to its reference in the chooser. Consult [shared foundations and patterns](references/foundations-and-patterns.md) or [scenario examples](references/scenario-examples.md) only as needed. Examples are advisory.
 
-Use the [system chooser](references/chooser.md) when selecting a direction, or go directly to the relevant system from its links when the system is known. Use [shared foundations and patterns](references/foundations-and-patterns.md) for a specific decision about tokens, layout, components, accessibility, localization, devices, or themes. Read only the needed reference or heading.
+## Return the decision
 
-Consult [scenario examples](references/scenario-examples.md) when a similar task helps explain a tradeoff. Adapt the reasoning to the current product, inputs, and constraints.
+Use the caller's existing format and scope. For one component or screen, a short direct recommendation and reason can suffice. For cross-screen recommendations, give enough conceptual detail to guide the wireframes.
 
-Return the mode, baseline, and specific decision or finding with its rationale, evidence, and material limits in the caller's existing output. Use rendered evidence for appearance, responsive behavior, and interaction. Source and tokens can establish intended rules or wiring. Label claims that require a render or an exercised interaction as unverified when that evidence is missing.
+- Name the main direction and the tasks that justify it.
+- Describe concrete desktop and mobile layouts and interactions for in-scope platforms only.
+- Identify which current screens should change, the gap against the new baseline, and supporting evidence.
+- Specify tasks and states to validate in a prototype, including what should happen.
 
-## Existing workflows
+Separate supplied facts, observations, and assumptions. Source and tokens can show intent or wiring. Mark appearance, responsive behavior, and interactions unverified without corresponding renders or exercised behavior.
 
-Concept and frontend workflows can use this advice for an open decision while preserving approved scope and intent. Audit is advisory. When `$run-ux` is in scope, follow its analysis-only, scoring, browser journey, and `not_evaluable` contracts. Keep source, design intent, and recommendations derived from them out of blind evaluator handoffs. Implementation and repair require their own authorization.
+## Authority
+
+Advice fits the caller's existing workflow and scope. Implementation and repair need separate authorization. Follow the analysis-only, browser journey, scoring, and `not_evaluable` contracts when `$run-ux` is in scope. Keep source, design intent, and derived recommendations out of blind evaluator handoffs.
