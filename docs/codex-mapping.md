@@ -206,6 +206,20 @@ Each managed user-skill directory carries `.agents-pipeline-skill.json` with a c
 - In current Codex CLI builds, `/agent` is for switching between existing agent threads and may show no custom roles from `config.toml`.
 - Recommended prompt style: `$run-pipeline coordinate this PR path`. Use `use pipeline ...` only when compatibility with the managed natural-language alias surface is useful, or name a role directly when you explicitly want a generated role rather than current-agent workflow adoption.
 
+### Workflow controls
+
+Flag availability depends on the selected workflow. Consult its installed skill and definition when composing a run.
+
+| Goal | Controls | Reference |
+|---|---|---|
+| Choose or preview a workflow | `--route`, `--preset`, `--prompt=on` | [Adaptive flags](../skills/run-adaptive/SKILL.md#flags) |
+| Continue a persisted run | `--resume`, `--output-dir` | [Adaptive resume](../skills/run-adaptive/SKILL.md#resume-routing) |
+| Control review and child dispatch | `--review`, `--reasoning`, `--capability-recovery` | [Reasoning policy](../protocols/REASONING_POLICY.md) and [capability recovery](../protocols/CAPABILITY_RECOVERY.md) |
+| Control engineering execution | `--force-scout`, `--skip-scout`, `--confirm`, `--verbose`, `--autopilot`, `--full-auto`, `--max-retry`, `--commit`, `--compress` | [Pipeline execution protocol](../protocols/PIPELINE_PROTOCOL.md) |
+| Request a UX threshold | `--ux-gate` within Adaptive, or `$run-ux --blind --gate=<value>` for a standalone audit | [Adaptive terminal gate](../skills/run-adaptive/SKILL.md#terminal-ux-gate) and [UX skill](../skills/run-ux/SKILL.md) |
+
+For example, `--preset=delivery` applies full-auto, review, kanban auto-sync, and a local commit after success. Routing still follows task complexity. Use the [preset policy](../skills/run-adaptive/SKILL.md#preset-policy) to check precedence between the preset and explicit overrides.
+
 ## Mode Input Adaptation
 
 Neutral orchestrator prompts express their input as `raw_input`; the Codex adapter binds that to the user's latest message.

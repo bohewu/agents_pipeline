@@ -91,6 +91,12 @@ pwsh -File $ProfileTool clear --runtime codex --scope workspace --workspace C:\s
 
 Workspace `set` uses the globally installed exporter, neutral agent sources, selected profile, and Codex model catalog under `~/.codex/agents-pipeline/` to render the selected roles directly into the workspace. It does not read or copy active global role files, and it does not require a global profile cache.
 
+### Workspace trust and eligibility
+
+Codex loads a project's `.codex/config.toml` after the project is trusted. Open the project in Codex, approve the normal trust prompt, then rerun workspace `status`. The `set` action writes the workspace role layer and preserves global trust settings. [Codex project configuration and trust](https://learn.chatgpt.com/docs/config-file/config-advanced#project-config-files-codexconfigtoml)
+
+JSON status reports file integrity (`health`), trust (`project_trust`), and whether Codex can load the workspace layer (`profile_eligibility`). An eligible layer can participate in routing. The active Codex configuration and child trace establish the role and model that actually ran. Use `catalog_state` to identify profiles that need an explicit refresh or clear before dispatch.
+
 ### Versioned Codex model sets
 
 The sole active Codex catalog `openai@7` maps mini to `gpt-6-luna`, standard to `gpt-6.2-sol`, and strong to `gpt-6.3-astra`. Its `openai-gpt6-v1@4` projection preserves the LSA v2 effort matrix. Luna uses `high` for routine work and `xhigh` for deliberative work. Sol uses `medium` for both and `high` for deep work. Astra uses `low` for routine and deliberative work, `high` for deep work, and strict `max` for formal assurance. Deep still requires at least standard tier. The central resolver selects effort and the parent session supplies the provider.
