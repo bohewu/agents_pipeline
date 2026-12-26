@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shlex
 import tempfile
 import unittest
 from pathlib import Path
@@ -90,6 +91,80 @@ class CodexSkillSyncTest(unittest.TestCase):
                 "Updated.",
                 (target / "run-pipeline" / "SKILL.md").read_text(encoding="utf-8"),
             )
+
+    def test_antigravity_default_target_installs_and_updates_capability_skills(self) -> None:
+        with tempfile.TemporaryDirectory() as raw_temp:
+            root = Path(raw_temp)
+            source = self.make_source(root)
+            references = source / "design-system-advisor" / "references"
+            references.mkdir()
+            chooser = references / "chooser.md"
+            chooser.write_text("First chooser\n", encoding="utf-8")
+            home = root / "home"
+            shared = home / ".agents" / "skills" / "run-ux"
+            shared.mkdir(parents=True)
+            shared.joinpath("SKILL.md").write_text("Codex-owned\n", encoding="utf-8")
+            target = home / ".gemini" / "config" / "skills"
+            argv = [str(SCRIPT_PATH), "--runtime", "antigravity", "--source-skills-root", str(source)]
+
+            with mock.patch.object(Path, "home", return_value=home), mock.patch.object(
+                MODULE.sys, "argv", argv + ["--dry-run"]
+            ):
+                self.assertEqual(MODULE.main(), 0)
+            self.assertFalse(target.exists())
+
+            with mock.patch.object(Path, "home", return_value=home), mock.patch.object(
+                MODULE.sys, "argv", argv
+            ):
+                self.assertEqual(MODULE.main(), 0)
+                self.assertEqual(
+                    {path.name for path in target.iterdir()}, set(MODULE.CAPABILITY_SKILL_NAMES)
+                )
+                self.assertFalse((target / "run-adaptive").exists())
+                self.assertFalse((target / "run-ux").exists())
+                installed_chooser = target / "design-system-advisor" / "references" / "chooser.md"
+                self.assertEqual(installed_chooser.read_text(encoding="utf-8"), "First chooser\n")
+
+                chooser.write_text("Updated chooser\n", encoding="utf-8")
+                self.assertEqual(MODULE.main(), 0)
+
+            self.assertEqual(installed_chooser.read_text(encoding="utf-8"), "Updated chooser\n")
+            self.assertEqual(MODULE.skill_collection_issues(target, MODULE.CAPABILITY_SKILL_NAMES), [])
+            self.assertEqual((shared / "SKILL.md").read_text(encoding="utf-8"), "Codex-owned\n")
+
+    def test_antigravity_does_not_replace_an_unowned_skill(self) -> None:
+        with tempfile.TemporaryDirectory() as raw_temp:
+            root = Path(raw_temp)
+            source = self.make_source(root)
+            target = root / "skills-target"
+            unowned = target / "design-system-advisor"
+            unowned.mkdir(parents=True)
+            (unowned / "SKILL.md").write_text("Personal skill\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(MODULE.SkillSyncError, "no valid ownership marker"):
+                MODULE.sync_managed_skills(source, target, root, dry_run=False, runtime="antigravity")
+
+            self.assertEqual(list(target.iterdir()), [unowned])
+            self.assertEqual((unowned / "SKILL.md").read_text(encoding="utf-8"), "Personal skill\n")
+
+    def test_antigravity_preserves_quoted_support_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as raw_temp:
+            root = Path(raw_temp)
+            target = root / "skills"
+            support = root / "Release Files"
+            MODULE.sync_managed_skills(
+                REPO_ROOT / "skills", target, support, dry_run=False, runtime="antigravity"
+            )
+            decide = (target / "decide/SKILL.md").read_text(encoding="utf-8")
+            command = next(line.split("`")[1] for line in decide.splitlines() if line.startswith("- Local validation:"))
+            self.assertEqual(shlex.split(command)[1], (support / "tools/decisions.js").as_posix())
+
+            with self.assertRaisesRegex(ValueError, "shell-active character"):
+                MODULE.sync_managed_skills(
+                    REPO_ROOT / "skills", root / "invalid", root / "$bundle",
+                    dry_run=False, runtime="antigravity",
+                )
+            self.assertFalse((root / "invalid").exists())
 
     def test_v1_marker_upgrade_preserves_possible_user_edits(self) -> None:
         with tempfile.TemporaryDirectory() as raw_temp:

@@ -9,11 +9,14 @@ This repository is Codex-first and uses one runtime-neutral source tree.
 | Codex | Tier 1 / first-class | Primary installer, generated role configuration, neutral support-tree installation, workflow behavior, and CI validation |
 | Claude Code | Tier 2 / best-effort | Generated agent Markdown, installer/export validation, and bounded runner guidance |
 | GitHub Copilot | Tier 2 / best-effort | Generated custom-agent files plus installer/export validation |
+| Antigravity CLI | Tier 2 / best-effort | Native discovery and slash invocation for managed capability skills |
 | OpenCode V2 | Experimental | Generated leaf subagents and workspace model overlays, checked on OpenCode 2.4.3 |
 
 Tier 2 means format and basic workflow adaptation, not feature parity. A successful export does not guarantee identical delegation depth, tools, permissions, sandbox behavior, runtime-native commands, model availability, or status/checkpoint integration.
 
 The OpenCode V1 workflow distribution is frozen at [`v0.26.1`](https://github.com/bohewu/agents_pipeline/releases/tag/v0.26.1). See the [V2 workspace profile contract](docs/developer-install.md#opencode-v2-workspace-profiles).
+
+Antigravity CLI uses the existing skill synchronizer with a capability-only catalog and a native discovery root. See [installation and update instructions](docs/developer-install.md#antigravity-cli-skills).
 
 ## Runtime-neutral source contract
 

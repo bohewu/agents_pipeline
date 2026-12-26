@@ -1,6 +1,6 @@
 # Multi-Agent Pipeline
 
-Codex-first multi-agent workflows with a runtime-neutral source core, best-effort exports for Claude Code and GitHub Copilot, and experimental OpenCode V2 workspace profiles.
+Codex-first multi-agent workflows with a runtime-neutral source core, best-effort exports for Claude Code and GitHub Copilot, Antigravity CLI skills, and experimental OpenCode V2 workspace profiles.
 
 ## Quick links
 
@@ -23,6 +23,7 @@ Codex-first multi-agent workflows with a runtime-neutral source core, best-effor
 | Codex | Tier 1 | Primary installer, documentation, workflow development, and CI validation |
 | Claude Code | Tier 2 | Generated subagent files and export/install smoke validation |
 | GitHub Copilot | Tier 2 | Generated custom agents and export/install smoke validation |
+| Antigravity CLI | Tier 2 | [Native capability skills](#antigravity-cli-skills) |
 | OpenCode V2 | Experimental | [Leaf subagents and workspace model profiles](#opencode-v2-workspace-profiles) |
 
 Tier 2 is intentionally bounded: the adapters preserve useful prompt behavior and mode aliases, but do not promise Codex feature parity.
@@ -79,13 +80,13 @@ Requires Codex CLI 0.145.0 or newer for managed multi-agent V2 dispatch and per-
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.63.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
+$tag = "v0.64.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-codex.ps1" -OutFile .\bootstrap-install-codex.ps1; pwsh -NoProfile -File .\bootstrap-install-codex.ps1 -Version $tag -Target "$HOME\.codex"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.63.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
+tag="v0.64.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-codex.sh" && bash ./bootstrap-install-codex.sh --version "${tag}" --target "$HOME/.codex"
 ```
 
 ### Claude Code (best effort)
@@ -93,13 +94,13 @@ tag="v0.63.0" && curl -fsSL -o ./bootstrap-install-codex.sh "https://raw.githubu
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.63.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
+$tag = "v0.64.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-claude.ps1" -OutFile .\bootstrap-install-claude.ps1; pwsh -NoProfile -File .\bootstrap-install-claude.ps1 -Version $tag -Target "$HOME\.claude\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.63.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
+tag="v0.64.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-claude.sh" && bash ./bootstrap-install-claude.sh --version "${tag}" --target "$HOME/.claude/agents"
 ```
 
 ### GitHub Copilot (best effort)
@@ -107,16 +108,16 @@ tag="v0.63.0" && curl -fsSL -o ./bootstrap-install-claude.sh "https://raw.github
 Windows (PowerShell):
 
 ```powershell
-$tag = "v0.63.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
+$tag = "v0.64.0"; Invoke-WebRequest "https://raw.githubusercontent.com/bohewu/agents_pipeline/$tag/scripts/bootstrap-install-copilot.ps1" -OutFile .\bootstrap-install-copilot.ps1; pwsh -NoProfile -File .\bootstrap-install-copilot.ps1 -Version $tag -Target "$HOME\.copilot\agents"
 ```
 
 macOS/Linux (Bash):
 
 ```bash
-tag="v0.63.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
+tag="v0.64.0" && curl -fsSL -o ./bootstrap-install-copilot.sh "https://raw.githubusercontent.com/bohewu/agents_pipeline/${tag}/scripts/bootstrap-install-copilot.sh" && bash ./bootstrap-install-copilot.sh --version "${tag}" --target "$HOME/.copilot/agents"
 ```
 
-Release invariant: `VERSION=0.63.0` must release as `v0.63.0`.
+Release invariant: `VERSION=0.64.0` must release as `v0.64.0`.
 
 <!-- END current-release -->
 
@@ -133,6 +134,18 @@ The normal global layout is:
 For the default `~/.codex` target, this checkout's global installer publishes all 20 managed skills to the official Codex user-skill root at `~/.agents/skills`. The catalog includes eleven workflow skills and nine capability skills. A custom Codex home requires an explicit `--user-skills-root` / `-UserSkillsRoot`. Each installed skill has a versioned ownership marker and content digest, but every existing real directory at a managed name—including `run-*`—is treated as opaque stale state, transactionally backed up, and replaced without requiring a marker or migration flag. Links, junctions/reparse points, and non-directory targets remain rejected. Modified managed copies are likewise preserved in the sibling backup area before restoration.
 
 `--migrate-legacy-skills` on Bash and `-MigrateLegacySkills` on PowerShell remain accepted compatibility options, but are no longer required. An existing real `~/.codex/agents-pipeline` support root is also transactionally replaced when its marker is absent or unreadable. Installation validates that its resulting files are immediately readable, including the Windows ACL reset and validation path.
+
+### Antigravity CLI skills
+
+With Python 3.11 or newer, run this command from a source checkout or an extracted release bundle that includes the Antigravity installer. Verify downloaded bundles using the release checksums and retain the checkout or bundle for installed references to shared scripts, tools, and protocols.
+
+```sh
+python3 scripts/sync-codex-skills.py --runtime antigravity
+```
+
+On Windows, use `py -3` or `python`. Rerun the same command from a newer bundle to update. Add `--dry-run` to preview the destination or use `--user-skills-root /path/to/project/.agents/skills` for a project install.
+
+Start a fresh `agy` session and enter `/design-system-advisor <task>`. The installer publishes the nine capability skills to `~/.gemini/config/skills/`. Formal workflow skills such as `run-adaptive` and `run-ux` remain Codex workflows. If Codex is already installed, Antigravity may also discover its copies in the shared `~/.agents/skills/` directory. [Antigravity skill discovery](https://antigravity.google/docs/skills/)
 
 ### Globally installed skills
 

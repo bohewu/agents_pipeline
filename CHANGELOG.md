@@ -6,6 +6,12 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-26
+
+### Added
+
+- Added Tier 2 Antigravity CLI installation and updates for the shared capability skills, including native slash invocation of `design-system-advisor` and its bundled references.
+
 ## [0.63.0] - 2026-12-26
 
 ### Changed

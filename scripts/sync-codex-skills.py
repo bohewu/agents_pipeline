@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safely synchronize agents_pipeline skills into a Codex user skill root."""
+"""Synchronize agents_pipeline skills for Codex or Antigravity CLI."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ if SCRIPT_DIR.as_posix() not in sys.path:
     sys.path.insert(0, SCRIPT_DIR.as_posix())
 
 from codex_skill_catalog import (
+    CAPABILITY_SKILL_NAMES,
     MANAGED_SKILL_NAMES,
     SKILL_MARKER_FILENAME,
     SKILL_MARKER_TOOL,
@@ -27,6 +28,7 @@ from codex_skill_catalog import (
     is_linklike,
     skill_collection_issues,
 )
+from path_safety import validate_generated_shell_path
 
 
 MARKER_FILE = SKILL_MARKER_FILENAME
@@ -99,14 +101,16 @@ def _frontmatter_name(skill_md: Path) -> str:
     return name_match.group("name")
 
 
-def validate_source_skills(source_skills_root: Path) -> dict[str, Path]:
+def validate_source_skills(
+    source_skills_root: Path, skill_names: tuple[str, ...] = MANAGED_SKILL_NAMES
+) -> dict[str, Path]:
     _validate_directory_chain(source_skills_root, "Skill source root")
     if is_linklike(source_skills_root) or not source_skills_root.is_dir():
         raise SkillSyncError(
             f"Skill source root must be a real directory: {source_skills_root}"
         )
     sources: dict[str, Path] = {}
-    for skill_name in MANAGED_SKILL_NAMES:
+    for skill_name in skill_names:
         if SKILL_NAME_RE.fullmatch(skill_name) is None:
             raise SkillSyncError(f"Unsafe managed skill name: {skill_name}")
         skill_root = source_skills_root / skill_name
@@ -305,11 +309,16 @@ def sync_managed_skills(
     support_root: Path,
     *,
     dry_run: bool,
+    runtime: str = "codex",
 ) -> None:
     source_skills_root = _absolute_lexical(source_skills_root)
     user_skills_root = _absolute_lexical(user_skills_root)
     support_root = _absolute_lexical(support_root)
-    sources = validate_source_skills(source_skills_root)
+    antigravity = runtime == "antigravity"
+    if antigravity:
+        validate_generated_shell_path(support_root, "Antigravity support root")
+    skill_names = CAPABILITY_SKILL_NAMES if antigravity else MANAGED_SKILL_NAMES
+    sources = validate_source_skills(source_skills_root, skill_names)
     _validate_nonoverlapping_roots(source_skills_root, user_skills_root)
     _validate_directory_chain(user_skills_root, "User skill root")
     _validate_directory_chain(support_root, "Global support root")
@@ -318,18 +327,23 @@ def sync_managed_skills(
             f"User skill root must be a directory: {user_skills_root}"
         )
 
-    targets = {name: user_skills_root / name for name in MANAGED_SKILL_NAMES}
+    targets = {name: user_skills_root / name for name in skill_names}
     target_states: dict[str, str] = {}
     for name, target in targets.items():
         state = validate_existing_target(target, name)
+        if antigravity and state == "stale":
+            raise SkillSyncError(
+                f"Antigravity skill target has no valid ownership marker: {target}"
+            )
         if state is not None:
             target_states[name] = state
     preserved_names = set(target_states)
 
     if dry_run:
+        runtime_name = "Antigravity" if antigravity else "Codex"
         print(
-            "Dry run: would sync managed Codex skills "
-            + ", ".join(MANAGED_SKILL_NAMES)
+            f"Dry run: would sync managed {runtime_name} skills "
+            + ", ".join(skill_names)
             + f" to {user_skills_root}"
         )
         stale_names = {
@@ -405,7 +419,7 @@ def sync_managed_skills(
                     dir=legacy_backup_parent,
                 )
             )
-        for name in MANAGED_SKILL_NAMES:
+        for name in skill_names:
             target = targets[name]
             if target.exists() or target.is_symlink():
                 destination_root = (
@@ -486,23 +500,35 @@ def sync_managed_skills(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-skills-root", required=True)
-    parser.add_argument("--user-skills-root", required=True)
-    parser.add_argument("--support-root", required=True)
+    parser.add_argument(
+        "--runtime", choices=("codex", "antigravity"), default="codex",
+        help="Antigravity installs the capability catalog to ~/.gemini/config/skills by default.",
+    )
+    parser.add_argument("--source-skills-root", type=Path)
+    parser.add_argument("--user-skills-root", type=Path)
+    parser.add_argument("--support-root", type=Path)
     parser.add_argument("--migrate-legacy-skills", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
+    if args.runtime == "antigravity":
+        source = args.source_skills_root or SCRIPT_DIR.parent / "skills"
+        target = args.user_skills_root or Path.home() / ".gemini/config/skills"
+        support = args.support_root or _absolute_lexical(source).parent
+    else:
+        source, target, support = args.source_skills_root, args.user_skills_root, args.support_root
+        if source is None or target is None or support is None:
+            parser.error("Codex requires --source-skills-root, --user-skills-root, and --support-root")
+
     try:
-        sync_managed_skills(
-            Path(args.source_skills_root),
-            Path(args.user_skills_root),
-            Path(args.support_root),
-            dry_run=args.dry_run,
-        )
-    except (OSError, RuntimeError, SkillSyncError) as exc:
+        sync_managed_skills(source, target, support, dry_run=args.dry_run, runtime=args.runtime)
+    except (OSError, RuntimeError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    if args.runtime == "antigravity" and not args.dry_run:
+        print(
+            f"Installed {len(CAPABILITY_SKILL_NAMES)} managed Antigravity skills in {target}."
+        )
     return 0
 
 

@@ -6,7 +6,7 @@ license: See repository license
 
 # Design System Advisor
 
-Use this advisor directly to select a system or decide how one component should work. For wireframes, flows, and states, start with [ui-ux-workflow](../ui-ux-workflow/SKILL.md) and use this advice for open decisions. For task walkthroughs, evidence, and scoring on an interactive prototype or existing UI, use [`$run-ux`](../run-ux/SKILL.md) when requested.
+Use this advisor directly to select a system or decide how one component should work. For wireframes, flows, and states, start with [ui-ux-workflow](../ui-ux-workflow/SKILL.md) and use this advice for open decisions. In Codex, use `$run-ux` when task walkthroughs, evidence, and scoring are requested for an interactive prototype or existing UI.
 
 ## Establish the baseline
 

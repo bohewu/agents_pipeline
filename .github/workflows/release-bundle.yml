@@ -204,6 +204,13 @@ jobs:
           test -f "${install_tmp}/skills/opencode-exec/agents/openai.yaml"
           test -f "${install_tmp}/skills/opencode-exec/references/auto-models.md"
           test ! -e "${install_tmp}/skills/run-goal"
+          agy_skills="${install_tmp}/.gemini/config/skills"
+          python3 "${BUNDLE_DIR}/scripts/sync-codex-skills.py" --runtime antigravity --user-skills-root "${agy_skills}"
+          test -f "${agy_skills}/design-system-advisor/SKILL.md"
+          test -f "${agy_skills}/design-system-advisor/references/chooser.md"
+          test -f "${agy_skills}/design-system-advisor/.agents-pipeline-skill.json"
+          test ! -e "${agy_skills}/run-adaptive"
+          test ! -e "${agy_skills}/run-ux"
           bash "${BUNDLE_DIR}/scripts/install-claude.sh" --target "${BUNDLE_DIR}/.tmp-install-claude" --dry-run --no-backup
           bash "${BUNDLE_DIR}/scripts/install-copilot.sh" --target "${BUNDLE_DIR}/.tmp-install-copilot" --dry-run --no-backup
           node "${BUNDLE_DIR}/tools/status-event.js" --help >/dev/null

@@ -6,9 +6,20 @@ Use these instructions when developing this repository or testing un-released ch
 
 - **Codex** is Tier 1 and the primary install target.
 - **Claude Code** and **GitHub Copilot** are Tier 2 best-effort export targets.
+- **Antigravity CLI** is a Tier 2 target for capability skills.
 - The repository source is runtime-neutral: canonical roles live in `agents/`, protocols in `protocols/`, skills in `skills/`, shared tools in `tools/`, and runtime model catalogs in `runtimes/`.
 
 - **OpenCode V2** supports experimental leaf subagents and workspace model profiles.
+
+## Antigravity CLI skills
+
+Run `python3 scripts/sync-codex-skills.py --runtime antigravity` from the checkout or a retained release bundle. The same command installs and updates the capability catalog. Pass `--dry-run` to preview changes. On Windows, use `py -3` or `python`.
+
+The default target is `~/.gemini/config/skills/`. For a project-local install, pass `--user-skills-root /path/to/project/.agents/skills`. The installer copies complete skill directories, including `references/`, and resolves shared tool and protocol paths against the source checkout or bundle. Keep that source available after installing.
+
+The synchronizer uses the same versioned ownership markers, per-directory atomic replacements, and rollback as the Codex installer. Locally modified managed copies are backed up. A same-name directory without a valid ownership marker stops the install so the operator can move the existing copy. Each update leaves unrelated skill directories in place.
+
+In a fresh `agy` session, use `/skills` to inspect discovery, then enter `/design-system-advisor <task>` to invoke the skill. The authenticated CLI uses the workstation's existing settings. The [Antigravity CLI documentation](https://antigravity.google/docs/skills/) describes discovery and precedence.
 
 ## OpenCode V2 workspace profiles
 
