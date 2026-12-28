@@ -83,8 +83,39 @@ class UiSkillContractsTest(unittest.TestCase):
         self.assertIn("Do not require a moodboard", concept)
         self.assertIn("Do not automatically invoke another skill", copy)
         self.assertIn("Do not require a revised flow, wireframe, full review, rubric, or score", copy)
-        self.assertIn("visual simplicity is not permission to remove meaning", copy)
         self.assertIn("claiming a rewrite has been visually verified", copy)
+
+    def test_ui_copy_requires_product_evidence_or_an_explicit_requirement(self) -> None:
+        for path in (
+            "skills/ui-ux-workflow/SKILL.md",
+            FRONTEND + "SKILL.md",
+            "skills/ui-communication-designer/SKILL.md",
+            "agents/ui-ux-designer.md",
+            "protocols/UI_UX_WORKFLOW.md",
+        ):
+            with self.subTest(path=path):
+                text = read(path)
+                self.assertIn("Omit unsolicited UI copy by default", text)
+                self.assertIn("an explicit user or project requirement or a concrete product", text)
+
+        copy = read("skills/ui-communication-designer/SKILL.md")
+        self.assertIn("Generic claims that text will orient, help, or reassure users do not justify it", copy)
+        self.assertIn("visible at the point of use", copy)
+        for path in ("skills/ui-communication-designer/SKILL.md", FRONTEND + "SKILL.md"):
+            with self.subTest(path=path):
+                text = read(path)
+                self.assertIn("Prefer native HTML semantics over ARIA", text)
+                self.assertIn("concise accessible names", text)
+                self.assertIn("`aria-describedby` only to associate additional relevant context", text)
+                self.assertIn("Delete unsupported copy entirely, including filler that appears only once", text)
+                self.assertIn(
+                    "Omit unsupported or repeated copy from ARIA attributes and visually hidden (`sr-only`) text",
+                    text,
+                )
+        reviewer = read("agents/reviewer.md")
+        self.assertIn("on the affected wireframe, render, or diff", reviewer)
+        self.assertIn("Report material unsupported or repeated additions", reviewer)
+        self.assertIn("Apply the existing scope and blocking thresholds", reviewer)
 
     def test_concept_delivery_form_follows_request_project_and_review_intent(self) -> None:
         skill = read("skills/ui-ux-workflow/SKILL.md")

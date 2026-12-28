@@ -17,9 +17,13 @@ Design the conversation before designing the screen. Explain UI problems through
 
 These pairings are descriptive. Do not automatically invoke another skill, workflow, or agent.
 
-## Communication Without Visual Clutter
+## UI Copy Rule
 
-Use the shortest wording that preserves the task, affected object, consequence, and recovery. Do not stack an eyebrow, heading, subtitle, helper paragraph, badge, and tooltip to repeat the same message. Keep necessary labels and risk information; visual simplicity is not permission to remove meaning. Distinguish global actions, selected-item actions, and field feedback in the supplied structure rather than adding explanatory panels by default.
+Omit unsolicited UI copy by default. This includes eyebrows, subtitles, introductions, descriptions, filler, helper text, and decorative badges on pages, cards, panels, forms, actions, dialogs, and in every UI state. Add copy only for an explicit user or project requirement or a concrete product constraint, state, error, recovery step, or action consequence. Generic claims that text will orient, help, or reassure users do not justify it. A status badge may convey a real product state.
+
+Preserve the titles, data, and actions the task still needs. Keep instructions needed to act, errors, recovery steps, and material warnings and consequences visible at the point of use. Say each thing once where it applies. Prefer native HTML semantics over ARIA. Use short, native labels and give icon-only controls concise accessible names. Use `aria-describedby` only to associate additional relevant context. Programmatic associations for visible text preserve its meaning for assistive technology.
+
+Delete unsupported copy entirely, including filler that appears only once. Omit unsupported or repeated copy from ARIA attributes and visually hidden (`sr-only`) text.
 
 For affected localized UI, preserve terminology, translation keys, and supported locale intent. Note long-label or wrapping risks as inference unless observed. Do not solve layout by hardcoding shorter English copy, inventing status/metrics, or claiming a rewrite has been visually verified.
 
@@ -37,6 +41,6 @@ Finish when the requested copy or bounded diagnosis is actionable, its use conte
 
 ### Full flow review
 
-Use a full flow review for a multi-screen critique, redesign handoff, material flow change, or explicit scored review. Before producing it, read [references/output-template.md](references/output-template.md) and follow its workflow, communication rules, response contract, and finish conditions. Do not produce a full review from this summary alone.
+Use a full flow review for a multi-screen critique, redesign handoff, material flow change, or explicit scored review. Before producing it, read [references/output-template.md](references/output-template.md) and follow its workflow, communication rules, response contract, and finish conditions. Apply the UI copy rule to its examples and fields, and record removals where copy has no basis. Do not produce a full review from this summary alone.
 
 For scoring, also read [references/rubric.md](references/rubric.md) before scoring. Score only dimensions supported by supplied artifacts or observed findings; mark unsupported dimensions `not assessed`, state confidence, and never fabricate a total from missing evidence. A score or reviewer preference does not authorize redesign, implementation, or another repair round.

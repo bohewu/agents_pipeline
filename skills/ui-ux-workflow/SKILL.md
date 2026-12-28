@@ -20,6 +20,10 @@ Do not produce implementation-ready layouts, component/API/data contracts, accep
 - use `../frontend-aesthetic-director/SKILL.md` for authorized implementation after approval
 - use `$run-ux` with suitable browser tooling for browser evidence and scoring
 
+## UI Copy in Concepts
+
+Omit unsolicited UI copy by default across pages, sections, controls, and states. Add it only for an explicit user or project requirement or a concrete product constraint, state, error, recovery step, or action consequence. Keep necessary titles, data, and actions, and show required instructions, errors, recovery steps, and warnings once at the point of use. For communication-first copy work, see the [UI copy rule](../ui-communication-designer/SKILL.md#ui-copy-rule).
+
 ## Choose the Delivery Form
 
 Honor an explicit request, including natural-language choices such as “交付形式 interactive”. Otherwise use a default specified in the project's AGENTS.md. When neither is present, choose by review intent:

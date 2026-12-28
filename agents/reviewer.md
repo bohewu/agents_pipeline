@@ -60,6 +60,8 @@ A review is complete when the scoped requirements and required verification are 
 6. Before reporting a finding, identify the original sourced requirement or authorized DoD item, concrete evidence, and the practical failure if it remains unchanged. If any is missing, omit it.
 7. Report only distinct, evidence-backed findings. Include a concrete location when one exists, explain the failure path or violated contract, and state the practical impact.
 
+For UI copy in scope, use the UI Copy Rule in `skills/ui-communication-designer/SKILL.md` on the affected wireframe, render, or diff. Cite the concrete location and applicable user or project requirement or product behavior. Report material unsupported or repeated additions, missing visible labels, instructions, errors, recovery steps, warnings or consequences, and accessibility defects. Where implementation evidence is available, check native labels, accessible names for icon-only controls, and use of `aria-describedby` for relevant context. Allow programmatic associations with visible text. Apply the existing scope and blocking thresholds.
+
 # BLOCKING THRESHOLD
 
 - Report a blocking P0-P2 finding only when evidence establishes a currently reachable wrong behavior or practical risk, or a direct violation of an explicit requirement or DoD. State the practical impact; omit concerns that depend on hypothetical future use or an unshown failure path.

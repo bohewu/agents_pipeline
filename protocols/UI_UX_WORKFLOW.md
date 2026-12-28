@@ -220,6 +220,7 @@ Use the v1 catalog as a bounded vocabulary for `low_fi_wireframes` and `mid_fi_d
 - Start with the smallest template that clearly supports the primary user goal.
 - Combine templates only when persistent framing or explicit state coverage is needed.
 - Name regions or slots rather than concrete components, pixel rules, or framework patterns.
+- Regions and slots describe structure. Apply the [UI copy rule](../skills/ui-communication-designer/SKILL.md#ui-copy-rule) to text in every template and state. Omit unsolicited UI copy by default. Add it only for an explicit user or project requirement or a concrete product need such as a constraint, error, recovery step, or action consequence.
 - For low-fi outputs, prefer quick structure-first sketches when helpful. Simple ASCII diagrams are valid and often preferable to verbose prose.
 - Record why the chosen template fits and which nearby alternative was rejected.
 - If no template fits cleanly, name the closest fit and the mismatch instead of inventing a detailed custom layout system.
@@ -402,7 +403,7 @@ Use the v1 catalog as a bounded vocabulary for `low_fi_wireframes` and `mid_fi_d
 **Required regions/slots**
 - context or intent header
 - grouped input sections
-- helper, validation, or guidance area
+- space beside affected inputs for required instructions or validation feedback
 - commit, save, or cancel action region
 - draft, progress, or completion-status space
 
@@ -413,7 +414,7 @@ Use the v1 catalog as a bounded vocabulary for `low_fi_wireframes` and `mid_fi_d
 - review-before-submit form
 
 **Cross-platform adaptation guidance**
-- Desktop can show grouped sections with adjacent help or summary context.
+- Desktop can show grouped sections with required help beside the relevant inputs.
 - Tablet should keep clear grouping and touch-safe spacing while reducing side-by-side complexity.
 - Mobile should favor single-column entry, short visible sections, and careful action anchoring.
 
@@ -521,7 +522,7 @@ Use the v1 catalog as a bounded vocabulary for `low_fi_wireframes` and `mid_fi_d
 
 **Required regions/slots**
 - state label or framing message
-- short explanation of why the state exists
+- the concrete cause when it affects the user's next action
 - next-step, recovery, or retry action region
 - preserved context from the parent surface where useful
 - escalation, help, or fallback guidance when recovery is not immediate
@@ -538,7 +539,7 @@ Use the v1 catalog as a bounded vocabulary for `low_fi_wireframes` and `mid_fi_d
 - Mobile should emphasize the message and next step first while removing nonessential surrounding detail.
 
 **Theme or density notes**
-- Empty states can be slightly more open to support orientation and encouragement.
+- Empty states can use open spacing while keeping the primary action prominent.
 - Loading states should stay lightweight and not simulate final detail density.
 - Error states should bias toward clarity, calmness, and actionable recovery over visual intensity.
 
@@ -560,7 +561,7 @@ Use the v1 catalog as a bounded vocabulary for `low_fi_wireframes` and `mid_fi_d
 | Users must enter or edit structured information for one bounded object or submission | Form/create-edit | Grouped input, guidance, and save behavior matter more than overview metrics or staged navigation. |
 | Users must move through dependent steps with checkpoints or gating | Wizard/step flow | Staged progress lowers cognitive load and makes prerequisites, review points, and completion state easier to understand. |
 | Users must configure persistent behavior, preferences, permissions, or policy | Settings | Grouping by scope and consequence makes more sense than embedding these controls inside task-focused surfaces. |
-| The main need is to explain absence, waiting, or failure for another surface | Empty/loading/error state templates | State templates preserve the parent structure while making recovery, reassurance, or next steps explicit. |
+| The main need is to show absence, waiting, or failure for another surface | Empty/loading/error state templates | State templates preserve the parent structure and show relevant outcomes and recovery steps. |
 
 #### Presentation and adaptation matrix
 
@@ -570,7 +571,7 @@ Use the v1 catalog as a bounded vocabulary for `low_fi_wireframes` and `mid_fi_d
 | Density | Use compact density for expert repeat-use scanning; balanced density for mixed audiences; relaxed density for unfamiliar, risky, or explanation-heavy flows. | Higher density would hide consequences or make first-use comprehension harder. | Density is a conceptual choice about cognitive load and scan speed, not a fixed spacing spec. |
 | Layout direction | Use hub-and-spoke or multi-region layouts when orientation and branching matter; use single-column forward flow when users should focus on one decision at a time; use split-context layouts when evidence must stay visible beside action. | Secondary regions exist only because the screen has room, not because the task needs them. | Layout direction should follow the dominant decision pattern: explore, compare, or commit. |
 | Progressive disclosure | Reveal detail on demand when most users only need the primary path; stage or gate content when prerequisites matter; keep everything visible only when comparison or oversight is the task. | Users would need to repeatedly open hidden information just to complete the happy path. | Progressive disclosure should remove noise without hiding essential decision context. |
-| Concise copy behavior | Use short labels plus terse helper text for expert or repeat-use flows; add slightly more explanatory or reassuring copy for risky, first-run, or error states; keep calls to action concrete and outcome-oriented. | Additional prose starts teaching implementation details or repeating obvious labels. | Copy length should reduce ambiguity at the decision point while preserving reviewable conceptual structure. |
+| Concise copy behavior | Use short labels and concrete action text. Add supporting copy only when the UI copy rule calls for it. | The copy lacks a requirement or concrete product basis, or repeats nearby text. | Keep required instructions and consequences at the point of use. |
 | Desktop adaptation | Preserve multiple regions when simultaneous visibility improves orientation, comparison, or action confidence. | Secondary areas do not materially help the task. | Desktop can support parallel context, but only when that context changes decisions. |
 | Tablet adaptation | Keep the same conceptual model as desktop, but collapse one supporting region and bias toward stacked sections with touch-safe spacing. | The design depends on three or more equally visible regions. | Tablet should preserve intent while simplifying competition for space and touch attention. |
 | Mobile adaptation | Reduce to one dominant column or one dominant task region, move secondary context behind expansion, and keep the next action obvious. | The concept assumes constant side-by-side comparison or deep persistent chrome. | Mobile adaptation should protect completion and comprehension by prioritizing the single most important task path. |
@@ -634,7 +635,7 @@ Choose one default density per surface and explain why it fits the task.
 - Start with the smallest template that supports the primary task.
 - Persistent navigation is justified only when users must move repeatedly between areas or tools; otherwise prefer a task-focused surface.
 - Use progressive disclosure for advanced settings, secondary metadata, and supporting explanation.
-- Keep non-essential copy minimal. Each line should orient, reassure, explain a state, or support a decision.
+- Apply the UI copy rule to each surface. Preserve necessary titles, data, and actions and keep justified copy at the point of use.
 - Critical information, prerequisites, warnings, and irreversible consequences must be visible inline or persistently. Never rely on tooltip-only or hover-only disclosure for essential information.
 - Additional regions should appear only when they materially change the user's next decision.
 
@@ -642,7 +643,7 @@ Choose one default density per surface and explain why it fits the task.
 
 | State | Low-fi requirement | Mid-fi requirement |
 |---|---|---|
-| empty | show why the surface is empty, what the primary next step is, and what parent context still exists | keep the message concise, preserve orientation, and add only enough encouragement or reassurance to help users start |
+| empty | show the empty state, a concrete cause when it changes the next step, and the available action when there is one | keep the message concise and preserve relevant parent context |
 | loading | show what is loading, whether the wait blocks progress, and which surrounding regions remain stable | keep the loading treatment calm, avoid implying final detail density too early, and clarify whether users should wait, retry, or continue elsewhere |
 | error | state what failed in user terms, preserve important context when possible, and offer a concrete recovery or fallback action | make severity and recovery clear, keep tone calm, and expose escalation/help paths when self-service recovery is not enough |
 | confirmation | show what succeeded or was committed, what changed, and the next best action | confirm the outcome without celebratory noise, keep the next step obvious, and preserve context for users who need to continue or review |
@@ -662,7 +663,7 @@ Apply these rules to the viewports required by the request and established produ
 
 - One primary task per screen remains the default across each in-scope device.
 - Progressive disclosure should remove noise, not hide essential decision context.
-- Minimal non-essential copy is the default on every viewport; smaller screens should lose optional prose before they lose core instructions.
+- Apply the UI copy rule on every viewport and keep core instructions visible at the point of use.
 
 ## Intake Questions and Review Rubric
 
@@ -686,8 +687,8 @@ Review with a short set of high-value questions and route changes based on the r
 |---|---|---|
 | Is the concept clearly bounded to one primary workflow or surface, with one primary task per screen? | A bounded concept is easier to review, compare, and hand off without accidental product redesign. | Narrow the scope, split extra flows into follow-up work, or restate the one task the screen exists to support. |
 | Do the low-fi and mid-fi outputs describe theme posture, spacing scale, density, hierarchy, layout/navigation, and adaptation for every in-scope device at a conceptual level? | These are the minimum signals reviewers need to judge the requested usability direction without demanding implementation detail. | Add short conceptual annotations for missing in-scope design signals; do not add devices, pixel specs, components, or breakpoints outside the request. |
-| Are relevant empty, loading, error, and confirmation states explicit, with clear next steps and preserved context where needed? | Omitting states that affect the primary workflow can hide recovery or reassurance gaps. | Add only the missing states that materially affect the requested concept, keeping each one tied to trigger, message, and next action. |
-| Does the concept use progressive disclosure appropriately, keep non-essential copy minimal, and avoid tooltip-only critical information? | Good conceptual UI/UX reduces noise without hiding the information users need to act safely. | Inline essential warnings or prerequisites, trim repetitive prose, and move secondary detail behind expansion or separate surfaces. |
+| Are relevant empty, loading, error, and confirmation states explicit, with clear next steps and preserved context where needed? | The user may miss actual constraints or available recovery steps. | Add only the missing states that materially affect the requested concept, keeping each one tied to its trigger and any relevant message or action. |
+| Does UI copy meet the UI copy rule and keep required information visible? | Repeated or unsupported copy adds friction, and hidden warnings or prerequisites can block safe action. | Remove unsupported or repeated copy and keep essential instructions and warnings inline. |
 | Does the bundle stay approval-oriented rather than implementation-ready? | This layer exists to align on concept before specification or execution. | Remove engineering-ready detail and redirect implementation asks to `$run-spec` after concept approval. |
 | Is any suggested handoff clearly optional and appropriate? | Clear routing prevents a recommendation from becoming an unauthorized audit, build plan, or asset-generation task. | Label a useful next step as descriptive, or omit it when the requested conceptual deliverable is complete. |
 
