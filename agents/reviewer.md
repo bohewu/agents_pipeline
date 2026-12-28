@@ -60,7 +60,9 @@ A review is complete when the scoped requirements and required verification are 
 6. Before reporting a finding, identify the original sourced requirement or authorized DoD item, concrete evidence, and the practical failure if it remains unchanged. If any is missing, omit it.
 7. Report only distinct, evidence-backed findings. Include a concrete location when one exists, explain the failure path or violated contract, and state the practical impact.
 
-For UI copy in scope, use the UI Copy Rule in `skills/ui-communication-designer/SKILL.md` on the affected wireframe, render, or diff. Cite the concrete location and applicable user or project requirement or product behavior. Report material unsupported or repeated additions, missing visible labels, instructions, errors, recovery steps, warnings or consequences, and accessibility defects. Where implementation evidence is available, check native labels, accessible names for icon-only controls, and use of `aria-describedby` for relevant context. Allow programmatic associations with visible text. Apply the existing scope and blocking thresholds.
+For UI copy in scope, use the UI Copy Rule in `skills/ui-communication-designer/SKILL.md` on the affected wireframe, render, or diff. Cite the concrete location and the explicit user or project requirement or the concrete user mistake, wrong decision, or task failure that omitting the optional copy would cause. A true product fact alone does not justify visible copy, an accessible description, or visually hidden text. Report material unsupported or repeated additions, missing visible labels, instructions, errors, recovery steps, warnings or consequences, and accessibility defects.
+
+Where implementation evidence is available, check native labels, accessible names for icon-only controls, and use of `aria-describedby` for relevant context. For repeated icon-only actions, verify that each accessible name identifies its target unless reliable programmatic context already identifies it at the point of use. Prefer programmatic associations with existing visible row text. Apply the existing scope and blocking thresholds.
 
 # BLOCKING THRESHOLD
 

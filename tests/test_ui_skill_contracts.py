@@ -88,8 +88,6 @@ class UiSkillContractsTest(unittest.TestCase):
     def test_ui_copy_requires_product_evidence_or_an_explicit_requirement(self) -> None:
         for path in (
             "skills/ui-ux-workflow/SKILL.md",
-            FRONTEND + "SKILL.md",
-            "skills/ui-communication-designer/SKILL.md",
             "agents/ui-ux-designer.md",
             "protocols/UI_UX_WORKFLOW.md",
         ):
@@ -104,6 +102,7 @@ class UiSkillContractsTest(unittest.TestCase):
         for path in ("skills/ui-communication-designer/SKILL.md", FRONTEND + "SKILL.md"):
             with self.subTest(path=path):
                 text = read(path)
+                self.assertIn("Omit unsolicited UI copy by default", text)
                 self.assertIn("Prefer native HTML semantics over ARIA", text)
                 self.assertIn("concise accessible names", text)
                 self.assertIn("`aria-describedby` only to associate additional relevant context", text)
@@ -116,6 +115,20 @@ class UiSkillContractsTest(unittest.TestCase):
         self.assertIn("on the affected wireframe, render, or diff", reviewer)
         self.assertIn("Report material unsupported or repeated additions", reviewer)
         self.assertIn("Apply the existing scope and blocking thresholds", reviewer)
+
+    def test_optional_copy_and_repeated_icon_actions_require_task_context(self) -> None:
+        for path in ("skills/ui-communication-designer/SKILL.md", FRONTEND + "SKILL.md", "agents/reviewer.md"):
+            with self.subTest(path=path):
+                text = read(path)
+                self.assertIn("explicit user or project requirement", text)
+                self.assertIn("concrete user mistake, wrong decision, or task failure", text)
+                self.assertIn(
+                    "A true product fact alone does not justify visible copy, an accessible description, or visually hidden text",
+                    text,
+                )
+                self.assertIn("repeated icon-only actions", text)
+                self.assertIn("unless reliable programmatic context already identifies it at the point of use", text)
+                self.assertIn("existing visible row text", text)
 
     def test_concept_delivery_form_follows_request_project_and_review_intent(self) -> None:
         skill = read("skills/ui-ux-workflow/SKILL.md")

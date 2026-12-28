@@ -63,7 +63,7 @@ Prefer existing components and tokens. Before adding a font, icon package, anima
 
 If no design system exists, introduce only the local tokens needed for this task: background/surface, text/muted text, border, accent/contrast, semantic states, radii, spacing, and shadows. Use alignment and whitespace before adding borders, cards, or decoration.
 
-Use existing product copy and realistic data when the repository provides enough context. Omit unsolicited UI copy by default across pages, sections, controls, and states, including subtitles, helper text, and decorative badges. Add copy only for an explicit user or project requirement or a concrete product constraint, state, error, recovery step, or action consequence. Keep necessary titles, data, and actions. Show each required instruction, warning, or consequence once at the point of use. See the [UI copy rule](../ui-communication-designer/SKILL.md#ui-copy-rule) for copy guidance.
+Use existing product copy and realistic data when the repository provides enough context. Omit unsolicited UI copy by default across pages, sections, controls, and states, including subtitles, helper text, and decorative badges. Add optional copy only to meet an explicit user or project requirement or to prevent a concrete user mistake, wrong decision, or task failure. Identify what would go wrong without it. A true product fact alone does not justify visible copy, an accessible description, or visually hidden text. Keep necessary titles, data, and actions. Show each required instruction, warning, or consequence once at the point of use. See the [UI copy rule](../ui-communication-designer/SKILL.md#ui-copy-rule) for copy guidance.
 
 Define content and control typography deliberately: headings, labels, values, table cells, tabs, toolbars, inspectors, and status text should use coherent roles rather than accidental browser defaults. For CJK or mixed-language products, inspect the actual fallback font, line height, punctuation, long labels, and localized wrapping. Preserve i18n keys and existing locale support; never solve overflow by silently shortening required copy or shrinking all text.
 
@@ -76,6 +76,7 @@ Prefer native HTML semantics over ARIA. Delete unsupported copy entirely, includ
 Where relevant, implement and verify:
 
 - native headings, buttons, links, labels, and landmarks, with short labels and concise accessible names for icon-only controls
+- each target in the accessible name of repeated icon-only actions, unless reliable programmatic context already identifies it at the point of use. Prefer to associate existing visible row text.
 - visible instructions, prerequisites, errors, and recovery steps where the product requires them
 - `aria-describedby` only to associate additional relevant context, such as existing visible help
 - visible focus and logical keyboard order
