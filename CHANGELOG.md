@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-28
+
+### Changed
+
+- UI design, implementation, and review now require an explicit requirement or a concrete error that optional copy prevents. The rule applies across the interface and to accessible descriptions and visually hidden text.
+- UI guidance and the reviewer now check that repeated icon-only actions expose their specific target to assistive technology at the point of use.
+
 ## [0.65.0] - 2026-12-28
 
 ### Added
