@@ -1,6 +1,6 @@
 ---
 name: ui-ux-workflow
-description: Create a compact concept or durable conceptual handoff for one UI surface or journey. Use for wireframes, flows, states, or prompt and preview guidance.
+description: Create a compact concept or durable handoff for one UI surface or journey, with static wireframes, a clickable HTML concept preview, or both.
 license: See repository license
 ---
 
@@ -14,11 +14,23 @@ This skill may produce a scoped assessment, low-fi structure, mid-fi direction, 
 
 For an open question about design-system direction, use `../design-system-advisor/SKILL.md` as optional guidance within the concept.
 
-Do not produce implementation-ready layouts, component/API/data contracts, acceptance criteria, code, editable prototypes, live integrations, or final branded design. Other skills or workflows are descriptive next steps only and require separate authorization:
+Do not produce implementation-ready layouts, component/API/data contracts, acceptance criteria, production code, full prototype editors, live integrations, or final branded design. Other skills or workflows are descriptive next steps only and require separate authorization:
 
-- use `../ui-communication-designer/SKILL.md` as a compatible lens for communication-first diagnosis or microcopy
+- use `../ui-communication-designer/SKILL.md` for communication-first flow and copy review
 - use `../frontend-aesthetic-director/SKILL.md` for authorized implementation after approval
 - use `$run-ux` with suitable browser tooling for browser evidence and scoring
+
+## Choose the Delivery Form
+
+Honor an explicit request, including natural-language choices such as “交付形式 interactive”. Otherwise use a default specified in the project's AGENTS.md. When neither is present, choose by review intent:
+
+- **`static`** delivers static concept images or wireframes for reviewing layout, visual direction, or relationships. Inline sketches remain valid.
+- **`interactive`** delivers a clickable concept prototype and a usable preview link. Prefer it when reviewers need to try navigation, state changes, or action outcomes.
+- **`both`** delivers the interactive prototype plus static views of key states when reviewers need both forms. Use the same information architecture, copy, and sample data in both.
+
+A bounded text or copy-only request can stay inline when the user did not ask for a visual or interactive deliverable. Delivery form and handoff depth are independent.
+
+For an interactive preview, default to a self-contained HTML file with lightweight local CSS and JavaScript as needed. Use only synthetic data and simulate the main action, back navigation, cancellation, and the exceptions that matter to the journey. Keep state in memory and keep the preview isolated from product code, real data, services, and persistent writes. Give reviewers a direct link to the HTML file or a session preview. Open it and exercise the demonstrated paths when a preview environment is available. Use session artifacts unless the user requests a repo-owned preview location.
 
 ## Choose the Output Depth
 
@@ -42,4 +54,4 @@ Finish when the bounded question is answered, the main action and relevant state
 
 Use a durable bundle when the user asks for a complete conceptual handoff, a versioned artifact, all flows/states, or repo-owned bundle files. Before drafting or exporting it, read `../../protocols/UI_UX_WORKFLOW.md` and follow its nine-heading Markdown, five-artifact JSON, schema pairing, versioning, communication fields, template, output-path, and completion contracts. Do not produce the durable bundle from this summary alone.
 
-The JSON is canonical when paired Markdown exists. Write repo-owned files only when the user requests files; otherwise return the handoff inline. For file output, validate against `../../protocols/schemas/ui-ux-bundle.schema.json` and consult `../../protocols/examples/ui-ux-bundle.valid.json` when structural guidance is needed.
+The JSON is canonical when paired Markdown exists. Write repo-owned bundle files only when the user requests files; otherwise return the handoff inline. For file output, validate against `../../protocols/schemas/ui-ux-bundle.schema.json` and consult `../../protocols/examples/ui-ux-bundle.valid.json` when structural guidance is needed. Deliver an interactive HTML preview or static review views alongside the handoff when selected, using its conceptual decisions as the source.

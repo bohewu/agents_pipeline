@@ -23,6 +23,7 @@ It exists to give the repo a bounded place for early UI/UX framing without intro
 - conceptual experience briefs
 - user and journey framing
 - low-fidelity workflow steps and screen or surface maps
+- static review visuals and isolated concept previews with synthetic data
 - interaction principles, state coverage prompts, and copy or trust guidance
 - communication-first critique or rewrite for one workflow or screen
 - assumptions, open questions, and next-step handoff notes
@@ -30,10 +31,16 @@ It exists to give the repo a bounded place for early UI/UX framing without intro
 ### Out of scope
 
 - implementation-ready specs, acceptance criteria, test plans, or task decomposition
-- code generation, component implementation, or framework-specific UI output
-- high-fidelity visual comps, rendered previews, interactive prototypes, or full preview/editor scope
+- production code generation, component implementation, or framework-specific UI output
+- final visual comps, editable prototype tooling, or full preview/editor scope
 - browser-backed audits or runtime automation
 - provider or model selection behavior
+
+### Concept review deliverables
+
+Use the delivery-form rules in [ui-ux-workflow](../skills/ui-ux-workflow/SKILL.md) to choose `static`, `interactive`, or `both`. These are review deliverables alongside the concept or durable handoff. An isolated HTML preview may simulate navigation and state changes with synthetic data. The preview is read-only with respect to the product and its data.
+
+Keep the existing paired bundle and `thin_preview_handoff` contract when a durable handoff is requested. When a preview or static review views accompany the bundle, deliver them as separate review artifacts derived from the bundle's conceptual decisions.
 
 ## Communication-First Overlay
 
@@ -78,7 +85,7 @@ Do not create a second UI/UX command or a new orchestrator for this overlay.
 
 - Reuse the thin command-to-hidden-subagent pattern instead of introducing orchestration overhead.
 - Reuse explicit assumption labeling, bounded scope, and copy-ready Markdown packaging.
-- Keep the workflow non-executing and conceptual, just as `artgen-scaffold` stays prompt/brief oriented rather than acting as a renderer.
+- Keep asset work at the conceptual brief level when pairing with `artgen-scaffold`.
 
 ## Canonical Workflow Shape
 
@@ -198,7 +205,7 @@ The thin `ui-ux-workflow` surface may optionally export a durable bundle directl
 - `bundle-slug` should be a lowercase kebab-case summary of the primary workflow or surface.
 - Export mode should write both files together or neither file at all.
 - The JSON file remains canonical; the Markdown file is the human-reviewable companion.
-- If `ui-ux-workflow` is used without `--output-dir`, it should remain inline-only and should not create files by default.
+- Without repo export authorization, keep the bundle inline. A selected preview can still be delivered as a session artifact.
 
 ## v1 Conceptual Wireframe Template Catalog and Selection Matrix
 
@@ -687,8 +694,8 @@ Review with a short set of high-value questions and route changes based on the r
 Automatic rejection conditions for this workflow:
 
 - implementation-ready components, component inventories, or developer-ready layout contracts
-- code generation or framework-specific UI output
-- full preview/editor scope, editable prototyping behavior, or runtime automation
+- production code generation or framework-specific UI output
+- full preview/editor scope, live editing or integrations, or runtime automation
 - detailed provider/model selection or execution instructions
 - final branded design, polished visual identity treatment, or marketing-grade comps
 

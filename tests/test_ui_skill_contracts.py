@@ -86,6 +86,28 @@ class UiSkillContractsTest(unittest.TestCase):
         self.assertIn("visual simplicity is not permission to remove meaning", copy)
         self.assertIn("claiming a rewrite has been visually verified", copy)
 
+    def test_concept_delivery_form_follows_request_project_and_review_intent(self) -> None:
+        skill = read("skills/ui-ux-workflow/SKILL.md")
+        self.assertIn("交付形式 interactive", skill)
+        self.assertIn("Otherwise use a default specified in the project's AGENTS.md", skill)
+        self.assertIn("When neither is present, choose by review intent", skill)
+        self.assertIn("Inline sketches remain valid", skill)
+        self.assertIn("navigation, state changes, or action outcomes", skill)
+        self.assertIn("same information architecture, copy, and sample data", skill)
+
+    def test_html_preview_is_a_concept_artifact_alongside_the_existing_bundle(self) -> None:
+        skill = read("skills/ui-ux-workflow/SKILL.md")
+        role = read("agents/ui-ux-designer.md")
+        protocol = read("protocols/UI_UX_WORKFLOW.md")
+        self.assertIn("self-contained HTML file", skill)
+        self.assertIn("main action, back navigation, cancellation", skill)
+        self.assertIn("synthetic data", skill)
+        self.assertIn("isolated from product code, real data, services, and persistent writes", skill)
+        self.assertIn("Delivery form and handoff depth are independent", skill)
+        self.assertIn("skills/ui-ux-workflow/SKILL.md", role)
+        self.assertIn("read-only with respect to the product and its data", protocol)
+        self.assertIn("Keep the existing paired bundle and `thin_preview_handoff` contract", protocol)
+
     def test_audit_adds_visual_evidence_without_repair_authority(self) -> None:
         text = read("skills/devtools-ux-audit/SKILL.md")
         self.assertIn("capture and actually inspect a screenshot", text)

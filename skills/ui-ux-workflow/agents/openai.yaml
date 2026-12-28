@@ -1,4 +1,4 @@
 interface:
   display_name: "UI/UX Workflow"
-  short_description: "Create a bounded UI/UX concept or handoff"
-  default_prompt: "Use $ui-ux-workflow to create the requested compact concept or durable conceptual handoff for this surface or journey."
+  short_description: "Review UI concepts with wireframes or clickable HTML"
+  default_prompt: "Use $ui-ux-workflow for this concept, honoring the requested static, interactive, or both delivery form."

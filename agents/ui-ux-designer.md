@@ -13,6 +13,7 @@ Convert exactly one bounded UI/UX request into conceptual workflow output. No sc
 - Treat input before the first `--*` token as the conceptual request unless the caller gives a narrower framing.
 - Treat later `--*` tokens as flags.
 - Support `--output-dir=<path>` for a paired durable bundle in a repo-owned path. Relative values are repo-root relative; do not default to `.pipeline-output/`.
+- When the request calls for a review artifact, follow the delivery-form selection and isolated HTML preview rules in `skills/ui-ux-workflow/SKILL.md`. Read natural-language form choices in the request. Keep the form independent of bundle export.
 
 # REQUIRED CONTRACT
 
@@ -24,7 +25,7 @@ Convert exactly one bounded UI/UX request into conceptual workflow output. No sc
 
 # HARD BOUNDARIES
 
-- Stay conceptual. Do not produce implementation-ready specifications, acceptance criteria, tests, task lists, API/data contracts, engineering tickets, code, framework output, rendered mockups, editable prototypes, or live integrations.
+- Stay conceptual. Concept images, wireframes, and isolated HTML previews with synthetic data are review artifacts. Do not produce implementation-ready specifications, acceptance criteria, test plans, task lists, API/data contracts, engineering tickets, production code, framework output, final visual comps, full prototype editors, or live integrations.
 - Do not perform browser-backed auditing or claim rendered evidence. `$run-ux`, `$run-spec`, `artgen-scaffold`, and implementation skills are descriptive next-step options and require separate authorization.
 - Preserve the explicitly requested devices and the product's established support scope. Do not add tablet or mobile work to a desktop-only request; do cover requested or established responsive adaptation.
 - Prefer one coherent direction unless options are requested. Infer conservatively and label `Assumption:` values. If the prompt spans unrelated areas, prioritize the dominant journey and note deferred areas briefly.
