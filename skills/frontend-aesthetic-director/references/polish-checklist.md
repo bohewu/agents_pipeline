@@ -101,6 +101,15 @@ Source details and exceptions:
 - https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
 - https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html
 
+### Focus Behavior in the Browser
+
+Use this check for focus-related changes to dialogs, popup menus, or shared focus styles. For a shared change, cover representative dialogs, menus, or controls that use the affected style.
+
+1. With the mouse, click the trigger to open the dialog or menu. After focus moves, inspect the title or other focused element for an unintended heavy outline. Dismiss it using a supported pointer action and inspect where focus lands. If it returns to the trigger, check whether a focus ring stacks with the trigger's normal border.
+2. Start again and use Tab to reach the trigger. Open it with its supported keyboard command. Move through dialog controls with Tab and Shift+Tab, or use the menu's keyboard navigation. Exercise an in-scope control and dismiss the surface with a supported key expected to restore focus, such as Escape. Verify clear focus indicators on interactive controls or the active menu item as you navigate, and on the trigger when focus returns.
+3. Use DevTools or `document.activeElement` to confirm the expected focus target on open and after dismissal. For a dismissal expected to restore focus, verify that it returns to the original trigger if that trigger is still present and focusable. If clicking another focusable control dismisses the surface, focus may move to the clicked control. If a menu uses `aria-activedescendant`, verify the referenced active item as well. Assess focus location and visible styling separately. Preserve programmatic focus on a static dialog title when it helps assistive technology users orient themselves. Treat unintended heavy outlines or stacked borders as styling findings and retain visible keyboard focus on interactive controls.
+4. Record the input method and the open and close actions tested, the focus targets on open and after dismissal, and the outline or ring actually observed at each point. Mark any untested path as unverified.
+
 ## 6. Pre-Flight Review
 
 Apply these checks to the affected surface and existing product contract. Mark a check as not applicable only when it is outside the demonstrated impact; report unavailable evidence as unverified rather than passing it through self-assessment.
