@@ -6,6 +6,12 @@ The format is based on Keep a Changelog, and this project uses SemVer tags (`vMA
 
 ## [Unreleased]
 
+## [0.66.1] - 2026-12-30
+
+### Changed
+
+- The frontend aesthetic director now checks browser focus with both mouse and keyboard for affected dialogs, popup menus, and shared focus styles. The checklist distinguishes focus restoration from intentional pointer focus changes and records visible indicators separately from focus targets.
+
 ## [0.66.0] - 2026-12-28
 
 ### Changed
