@@ -103,7 +103,7 @@ Source details and exceptions:
 
 ### Focus Behavior in the Browser
 
-Run three separate browser passes for changes to focus placement or styling in navigation, dialogs, or popup menus. For a shared focus change, cover representative affected surfaces.
+For browser-rendered web UI, run three separate passes for changes to focus placement or styling in navigation, dialogs, or popup menus. For a shared focus change, cover representative affected surfaces.
 
 1. **Mouse only.** Click through the affected navigation or open and dismiss the overlay using supported pointer actions. Compare the rendered focus styling with the project's mouse-focus rules. Inspect the focused destination or title for an unintended heavy outline and check for a ring stacked on the trigger's border if focus returns there.
 2. **Keyboard only.** Use Tab to reach the trigger and activate it with the supported key. For an overlay, navigate its controls or menu items, exercise an in-scope control, and dismiss it using a key expected to restore focus, such as Escape. Verify that keyboard focus stays clearly visible through navigation, interaction, and any return to the trigger.
